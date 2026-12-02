@@ -32,6 +32,7 @@
 
 
     <link rel="stylesheet" href="css/app-modal.css?v=20261110-center-modal">
+    <link rel="stylesheet" href="css/offline-manager.css?v=20261202-01">
 
     <!-- =====================================================
          MAIN / INDEX CSS
@@ -4005,6 +4006,7 @@ document.addEventListener(
 
 <script src="js/company-switch.js?v=20261110-switch-theme01"></script>
 <script src="js/cache-manager.js?v=20261202-env-cache02"></script>
+<script src="js/offline-manager.js?v=20261202-01"></script>
 <script src="js/sync-manager.js?v=20261109-maintenance01"></script>
 <script src="js/sales-order.js?v=20261202-demo-api-fix01"></script>
 <script src="js/role-action-visibility.js?v=20261124-menu-visible01"></script>
@@ -4226,6 +4228,15 @@ document.addEventListener(
 })();
 </script>
 
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js").catch(function (error) {
+      console.warn("Offline app shell registration failed:", error);
+    });
+  });
+}
+</script>
 <script src="js/help-feedback.js?v=20261125-05"></script>
 <script src="js/sidebar-navigation.js?v=20261124-06"></script>\n<script src="js/table-pagination.js?v=20261202-01"></script>
 
