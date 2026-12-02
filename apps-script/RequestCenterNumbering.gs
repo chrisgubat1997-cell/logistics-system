@@ -55,9 +55,7 @@ function generateRequestCenterNumber_(company, documentType, dateValue) {
     throw new Error("Unsupported Request Center document type: " + documentType);
   }
 
-  const spreadsheetId = companyCode === "GM"
-    ? CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID
-    : CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID;
+  const spreadsheetId = getOperationalDatabaseId_(companyCode === "GM" ? "GREENMETAL" : "GREENLIGHT");
 
   if (!spreadsheetId) {
     throw new Error("Missing database spreadsheet ID for " + companyName);
