@@ -149,7 +149,7 @@ function routeRequest(
 
   // Resolve and validate company from the authenticated central USERS record.
   // Only public authentication/bootstrap actions bypass company context.
-  const publicActions = ["ping", "login", "getSystemMaintenanceStatus"];
+  const publicActions = ["ping", "login", "getSystemMaintenanceStatus", "getDatabaseEnvironmentStatus"];
   if (publicActions.indexOf(String(action)) === -1) {
     try {
       establishCompanyContext_(payload);
@@ -166,7 +166,7 @@ function routeRequest(
 
   // Maintenance mode: only authenticated ADMIN accounts may continue.
   // Login, ping, and maintenance control remain available.
-  const maintenanceExemptActions = ["ping", "login", "getSystemMaintenanceStatus", "setSystemMaintenanceMode"];
+  const maintenanceExemptActions = ["ping", "login", "getSystemMaintenanceStatus", "getDatabaseEnvironmentStatus", "setSystemMaintenanceMode", "setDatabaseEnvironment"];
   if (maintenanceExemptActions.indexOf(String(action)) === -1 && isSystemMaintenanceEnabled_()) {
     const maintenanceAccount = authorizeRole_(payload, ["ADMIN", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "PRODUCTION", "ACCOUNTING"]);
     if (maintenanceAccount.role !== "ADMIN") {
@@ -193,6 +193,12 @@ case "getSalesOrderItems":
 
     case "setSystemMaintenanceMode":
       return setSystemMaintenanceMode_(payload);
+
+    case "getDatabaseEnvironmentStatus":
+      return getDatabaseEnvironmentStatus_();
+
+    case "setDatabaseEnvironment":
+      return setDatabaseEnvironment_(payload);
 
     case "getSystemHealth":
       return getSystemHealth_(payload);
