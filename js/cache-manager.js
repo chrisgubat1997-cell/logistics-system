@@ -31,7 +31,7 @@
             const company = String(account.activeCompany || account.defaultCompany || "UNASSIGNED").trim().toUpperCase();
             return "LOGIS_TECH_LOCAL_CACHE_" + environment + "_" + company;
         } catch (error) {
-            return "LOGIS_TECH_LOCAL_CACHE_UNASSIGNED";
+            return "LOGIS_TECH_LOCAL_CACHE_UNKNOWN_UNASSIGNED";
         }
     }
 
