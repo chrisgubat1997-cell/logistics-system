@@ -30,7 +30,7 @@ ready(function(){
 window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayload:filePayload};
 })();
 
-/* Personal Request Center workspace: records are returned only for the authenticated account. */
+/* Personal Request Center workspace: compact, filterable tables for the signed-in account. */
 (function(){
  "use strict";
  function ready(fn){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fn);else fn();}
@@ -40,23 +40,41 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
   if(!api||!requestList||!caList)return;
   const money=n=>"₱"+(Number(n)||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
   const date=v=>{if(!v)return "—";const d=new Date(v);return isNaN(d.getTime())?String(v):d.toLocaleDateString("en-PH");};
-  function card(title,subtitle,status){const el=document.createElement("div");el.className="request-personal-record";const h=document.createElement("strong");h.textContent=title;const p=document.createElement("p");p.textContent=subtitle;const b=document.createElement("span");b.textContent=status||"SUBMITTED";el.append(h,p,b);return el;}
+  const val=(r,...keys)=>{for(const k of keys)if(r&&r[k]!=null&&r[k]!=="")return r[k];return "";};
+  function setupTable(host,key,headers,filters){
+   host.className="request-table-host";
+   host.innerHTML='<div class="request-table-toolbar"><select id="'+key+'Type" aria-label="Filter by type"><option value="">All types</option>'+filters.map(x=>'<option>'+x+'</option>').join("")+'</select><select id="'+key+'Status" aria-label="Filter by status"><option value="">All statuses</option><option>SUBMITTED</option><option>FOR APPROVAL</option><option>APPROVED</option><option>FOR ACCOUNTING</option><option>PROCESSING</option><option>FOR PAYMENT</option><option>DEPOSITED</option><option>PAID</option><option>RELEASED</option><option>COMPLETED</option><option>FOR LIQUIDATION</option><option>RETURNED</option><option>REJECTED</option></select></div><div class="request-table-scroll"><table class="request-personal-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody></tbody></table></div>';
+   return {body:host.querySelector("tbody"),type:host.querySelector("#"+key+"Type"),status:host.querySelector("#"+key+"Status")};
+  }
+  const requestUI=setupTable(requestList,"myRequest",["Reference","Date","Request Type","Amount","Status"],["Request for Payment","Reimbursement","Cash Advance","Revolving Fund","Liquidation"]);
+  const caUI=setupTable(caList,"myCa",["Reference","Purpose","Approved","Remaining Balance","Status"],["Cash Advance"]);
+  function fillEmpty(body,cols,message){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=cols;td.className="request-table-empty";td.textContent=message;tr.appendChild(td);body.appendChild(tr);}
+  function drawRequests(records){
+   const type=requestUI.type.value.toLowerCase(),status=requestUI.status.value.toLowerCase();
+   const filtered=records.filter(r=>(!type||String(val(r,"REQUEST_TYPE","TYPE","requestType","type","RECORD_TYPE")).toLowerCase()===type)&&(!status||String(val(r,"STATUS","status")).toLowerCase()===status));
+   requestUI.body.innerHTML="";
+   if(!filtered.length){fillEmpty(requestUI.body,5,records.length?"No requests match the selected filters.":"No submitted requests yet.");}
+   filtered.forEach(r=>{const tr=document.createElement("tr"),values=[val(r,"REQUEST_NO","LIQUIDATION_NO","PAYMENT_REQUEST_NO","REIMBURSEMENT_NO","requestNo")||"—",date(val(r,"REQUEST_DATE","LIQUIDATION_DATE","requestDate")),val(r,"REQUEST_TYPE","TYPE","requestType","type","RECORD_TYPE")||"Request",money(val(r,"AMOUNT","TOTAL_EXPENSES","amount")),val(r,"STATUS","status")||"SUBMITTED"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});requestUI.body.appendChild(tr);});
+  }
+  function drawAdvances(advances){
+   const status=caUI.status.value.toLowerCase();const filtered=advances.filter(x=>!status||String(val(x,"status","STATUS")||"FOR LIQUIDATION").toLowerCase()===status);
+   caUI.body.innerHTML="";
+   if(!filtered.length){fillEmpty(caUI.body,5,advances.length?"No cash advances match the selected filter.":"No cash advance records.");}
+   filtered.forEach(x=>{const tr=document.createElement("tr"),values=[val(x,"requestNo","REQUEST_NO")||"Cash Advance",val(x,"purpose","PURPOSE")||"—",money(val(x,"approvedAmount","APPROVED_AMOUNT")),money(val(x,"remainingBalance","REMAINING_BALANCE")),val(x,"status","STATUS")||"FOR LIQUIDATION"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});caUI.body.appendChild(tr);});
+  }
+  let records=[],advances=[];
   async function load(){
    try{
     const [mine,ca]=await Promise.all([api("requestCenterGetMyRequests"),api("requestCenterGetCashAdvances")]);
-    const records=mine.records||[],advances=ca.advances||[];
+    records=mine.records||[];advances=ca.advances||[];
     document.getElementById("myRequestCount").textContent=records.length;
-    requestList.innerHTML="";
-    if(!records.length){requestList.innerHTML='<span class="request-empty-icon">▤</span><strong>No submitted requests yet</strong><p>Your requests will appear here after submission.</p>';}
-    else records.forEach(r=>requestList.appendChild(card(r.REQUEST_NO||r.LIQUIDATION_NO||"Request",date(r.REQUEST_DATE||r.LIQUIDATION_DATE)+" · "+(r.REQUEST_TYPE||"Liquidation")+" · "+money(r.AMOUNT||r.TOTAL_EXPENSES),r.STATUS)));
     document.getElementById("myCaCount").textContent=advances.length;
     document.getElementById("myCaOutstanding").textContent=money(advances.reduce((s,x)=>s+Number(x.approvedAmount||0),0));
     document.getElementById("myCaBalance").textContent=money(advances.reduce((s,x)=>s+Number(x.remainingBalance||0),0));
-    caList.innerHTML="";
-    if(!advances.length){caList.innerHTML="<strong>No cash advance records</strong><p>Only approved and released cash advances belonging to your account appear here.</p>";}
-    else advances.forEach(x=>caList.appendChild(card(x.requestNo||"Cash Advance",money(x.remainingBalance)+" remaining · "+(x.purpose||""),"FOR LIQUIDATION")));
-   }catch(err){requestList.innerHTML="";const p=document.createElement("p");p.textContent=err.message;requestList.appendChild(p);}
+    drawRequests(records);drawAdvances(advances);
+   }catch(err){requestUI.body.innerHTML="";fillEmpty(requestUI.body,5,err.message||"Unable to load your requests.");}
   }
+  requestUI.type.addEventListener("change",()=>drawRequests(records));requestUI.status.addEventListener("change",()=>drawRequests(records));caUI.status.addEventListener("change",()=>drawAdvances(advances));
   load();document.addEventListener("logistech:request-center-updated",load);document.addEventListener("logistech:data-updated",load);
  });
 })();
