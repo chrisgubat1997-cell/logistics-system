@@ -13,10 +13,15 @@ function getFleetAnalyticsData() {
   const fuelTransactions = getAllRecords(CONFIG.SHEETS.FUEL_TRANSACTIONS);
   const maintenance = getAllRecords(CONFIG.SHEETS.MAINTENANCE);
   const drMonitoring = getAllRecords(CONFIG.SHEETS.DR_MONITORING);
+  // Delivery performance is stored separately from Delivery Receipts.
+  // Return the actual DELIVERIES sheet so dashboard metrics use its
+  // DELIVERY_STATUS, COMMITTED_DATE and ACTUAL_DATE columns.
+  const deliveries = getAllRecords("DELIVERIES");
 
   return {
     success: true,
     vehicles: vehicles,
+    deliveries: deliveries,
     tripTickets: tripTickets,
     fuelTransactions: fuelTransactions,
     maintenance: maintenance,
