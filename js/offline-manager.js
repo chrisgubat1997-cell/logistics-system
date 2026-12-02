@@ -76,10 +76,13 @@
     const jobs = await allJobs();
     const existing = jobs.find(j => j.id === jobId);
     if (existing) throw new Error("This Sales Order Number is already in the offline queue (" + existing.status + ").");
+    const safePayload = Object.assign({}, data);
+    // Never persist the login/session token in the offline database.
+    delete safePayload.sessionToken;
     const job = {
       id: jobId, type: "CREATE_SALES_ORDER", action: "createSalesOrder",
       scope: scope, environment: id.environment, company: id.company,
-      reference: soNumber, payload: Object.assign({}, data),
+      reference: soNumber, payload: safePayload,
       status: "PENDING", attempts: 0,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       lastError: ""
