@@ -243,6 +243,29 @@ function repairDemoData() {
       throw new Error("Repair wrote data but the final payment-to-credit integrity check did not pass. Review the DEMO sheets before retrying.");
     }
 
+    // Verify the DEMO records still point to the same Sales Orders, DRs and SO items.
+    const finalSalesOrders = read("SALES_ORDERS");
+    const soIds = new Set(finalSalesOrders.map(r => String(r.SO_ID || "").trim()).filter(Boolean));
+    const soNumbers = new Set(finalSalesOrders.map(r => String(r.SO_NUMBER || "").trim()).filter(Boolean));
+    const soItemRows = read("SALES_ORDER_ITEMS");
+    const soItemIds = new Set(soItemRows.map(r => String(r.SO_ITEM_ID || "").trim()).filter(Boolean));
+    const drRows = read("DELIVERY_RECEIPTS");
+    const drIds = new Set(drRows.map(r => String(r.DR_ID || "").trim()).filter(Boolean));
+    const invoiceRows = read("INVOICES");
+    const invoiceIds = new Set(invoiceRows.map(r => String(r.INVOICE_ID || "").trim()).filter(Boolean));
+    const linkAudit = {
+      salesOrderItems: soItemRows.filter(r => soIds.has(String(r.SO_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length,
+      deliveryReceipts: drRows.filter(r => soIds.has(String(r.SO_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length,
+      deliveryReceiptItems: read("DELIVERY_RECEIPT_ITEMS").filter(r => drIds.has(String(r.DR_ID || "").trim()) && soItemIds.has(String(r.SO_ITEM_ID || "").trim())).length,
+      invoices: invoiceRows.filter(r => soIds.has(String(r.SO_ID || "").trim()) && drIds.has(String(r.DR_ID || "").trim())).length,
+      invoiceItems: read("INVOICE_ITEMS").filter(r => invoiceIds.has(String(r.INVOICE_ID || "").trim())).length,
+      payments: read("PAYMENTS").filter(r => soIds.has(String(r.SO_ID || "").trim()) && (!r.INVOICE_ID || invoiceIds.has(String(r.INVOICE_ID || "").trim()))).length,
+      fleetDeliveries: read("DELIVERIES").filter(r => soIds.has(String(r.SO_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length,
+      drMonitoring: read("DR_MONITORING").filter(r => drIds.has(String(r.DR_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length,
+      productionProgress: read("PRODUCTION_PROGRESS").filter(r => soItemIds.has(String(r.SO_ITEM_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length,
+      productionCompletionBatches: read("PRODUCTION_COMPLETION_BATCHES").filter(r => soItemIds.has(String(r.SO_ITEM_ID || "").trim()) && soNumbers.has(String(r.SO_NUMBER || "").trim())).length
+    };
+
     const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Manila", "yyyy-MM-dd HH:mm:ss");
     const result = {
       success: true,
@@ -257,6 +280,7 @@ function repairDemoData() {
       linkedOverpaymentCreditLedgerRows: 6,
       removedSyntheticOpeningCreditRows: staleRows.length,
       paymentNumbers: createdPaymentNos,
+      relationshipAudit: linkAudit,
       completedAt: stamp
     };
     if (typeof touchSyncVersion === "function") touchSyncVersion();
