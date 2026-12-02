@@ -147,7 +147,17 @@ function getLogisTechCurrentRole() {
                         },
                         body: JSON.stringify({
                             action: action,
-                            data: data
+                            data: Object.assign({}, data || {}, {
+                                sessionToken: (data && (data.sessionToken || data.session_token)) ||
+                                    (function () {
+                                        try {
+                                            const account = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+                                            return account.sessionToken || account.session_token || account.token || "";
+                                        } catch (error) {
+                                            return "";
+                                        }
+                                    })()
+                            })
                         })
                     }
                 );
@@ -503,6 +513,14 @@ async function loadSOList(
             return result;
         }
 
+
+        if (Array.isArray(result.salesOrders)) {
+            return result.salesOrders;
+        }
+
+        if (result.data && Array.isArray(result.data.salesOrders)) {
+            return result.data.salesOrders;
+        }
 
         if (
             Array.isArray(result.records)
