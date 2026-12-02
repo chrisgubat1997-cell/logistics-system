@@ -126,7 +126,7 @@
     try{applyStatus(await request("getSystemMaintenanceStatus"));}
     catch(error){
       if(error.code==="MAINTENANCE_MODE"&&getRole()!=="ADMIN")applyStatus({enabled:true});
-      else if(/SESSION_EXPIRED|AUTH_REQUIRED|INVALID_SESSION/.test(error.message)){localStorage.removeItem("logitechLoggedIn");localStorage.removeItem("logitechUser");window.location.href="login.html";}
+      else if(/SESSION_EXPIRED|AUTH_REQUIRED|INVALID_SESSION|ENVIRONMENT_CHANGED/.test(error.message)){localStorage.removeItem("logitechLoggedIn");localStorage.removeItem("logitechUser");window.location.href="login.html";}
     }
   }
   async function toggleMaintenance() {
