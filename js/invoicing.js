@@ -33,6 +33,21 @@ const INVOICE_STORAGE_KEY = "logitechInvoices";
 const INVOICE_API_URL =
     "https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec";
 
+function getInvoiceSessionToken() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+        const account = saved.account || saved.user || saved.profile || saved;
+        return String(saved.sessionToken || saved.session_token || saved.token ||
+            account.sessionToken || account.session_token || account.token || "").trim();
+    } catch (error) {
+        return "";
+    }
+}
+
+function invoiceRequestData(data) {
+    return Object.assign({}, data || {}, { sessionToken: getInvoiceSessionToken() });
+}
+
 async function fetchInvoicesFromDatabase() {
     try {
         const response = await fetch(INVOICE_API_URL, {
@@ -42,7 +57,7 @@ async function fetchInvoicesFromDatabase() {
             },
             body: JSON.stringify({
                 action: "getInvoices",
-                data: {}
+                data: invoiceRequestData({})
             })
         });
 
@@ -2042,7 +2057,7 @@ async function sendInvoiceAction(action, data) {
     const response = await fetch(INVOICE_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: action, data: data || {} })
+        body: JSON.stringify({ action: action, data: invoiceRequestData(data || {}) })
     });
 
     const text = await response.text();
