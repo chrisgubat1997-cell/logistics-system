@@ -427,6 +427,16 @@ function requestCenterUpdateStatus(payload) {
       (!(approvedValue > 0) || !values[rowIndex][headers.indexOf("APPROVED_DATE")])) {
     throw new Error("This request must be approved before it can be marked as paid or deposited.");
   }
+  if (["FOR PAYMENT","FOR ACCOUNTING","PROCESSING"].includes(status) &&
+      ["REIMBURSEMENT","REQUEST_FOR_PAYMENT"].includes(recordType) &&
+      !values[rowIndex][headers.indexOf("APPROVED_DATE")] && status !== "FOR ACCOUNTING") {
+    throw new Error("Approve this request before moving it to payment processing.");
+  }
+  if (["FOR ACCOUNTING","PROCESSING","FOR PAYMENT"].includes(status) &&
+      recordType === "REQUEST_FOR_PAYMENT" &&
+      !values[rowIndex][headers.indexOf("APPROVED_DATE")]) {
+    throw new Error("Approve this supplier payment request before Accounting processing.");
+  }
   if (status === "PAID" && recordType !== "REQUEST_FOR_PAYMENT" && recordType !== "REQUEST") throw new Error("Paid status is only valid for payment requests.");
   const requestTypeIndex = headers.indexOf("REQUEST_TYPE");
   const isCashAdvance = !isLiq && requestTypeIndex >= 0 && String(values[rowIndex][requestTypeIndex]).toUpperCase() === "CASH ADVANCE (CA)";
