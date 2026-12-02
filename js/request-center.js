@@ -60,3 +60,51 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
   load();document.addEventListener("logistech:request-center-updated",load);document.addEventListener("logistech:data-updated",load);
  });
 })();
+
+/* Separate Reimbursement and Request for Payment forms. */
+(function(){
+ "use strict";
+ function ready(fn){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fn);else fn();}
+ ready(function(){
+  const grid=document.querySelector("#requestMyAccountView .request-type-grid");
+  const api=window.LogisTechRequestCenterAPI&&window.LogisTechRequestCenterAPI.api;
+  if(!grid||!api||grid.dataset.separateTypesReady==="1")return;
+  grid.dataset.separateTypesReady="1";
+  const oldPaymentCard=grid.querySelector('[data-request-open="paymentRequest"]');
+  if(oldPaymentCard)oldPaymentCard.hidden=true;
+  const legacyType=document.getElementById("rfpType");
+  if(legacyType)[...legacyType.options].forEach(o=>{if(/Reimbursement|Cash Advance|Revolving Fund|CA Liquidation/i.test(o.text))o.remove();});
+  const departments=["Finance","Sales","Marketing","HR","IT","Tender Management","Project Management","Inventory Management","Procurement","Logistics","Aftersales","Production"];
+  const deptOptions=departments.map(x=>'<option>'+x+'</option>').join("");
+  const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function addCard(title,desc,tag,id,icon){const article=document.createElement("article");article.className="request-type-card";article.innerHTML='<div class="request-card-icon"><span aria-hidden="true">'+icon+'</span></div><div class="request-card-copy"><span class="request-card-category">'+tag+'</span><h2>'+title+'</h2><p>'+desc+'</p></div><button type="button" class="request-card-action">Open '+title+' <span aria-hidden="true">→</span></button>';article.querySelector("button").addEventListener("click",()=>window.showPage&&window.showPage(id,null));grid.insertBefore(article,grid.querySelector(".request-card-liquidation")||null);}
+  function createPage(id,title,description,fields,action){
+   const page=document.createElement("div");page.id=id;page.className="page";
+   page.innerHTML='<section class="request-detail-page rfp-page"><button type="button" class="request-back-button">← Back to Request Center</button><header class="rfp-header"><span class="request-eyebrow">REQUEST CENTER / FINANCE</span><h1>'+title+'</h1><p>'+description+'</p></header><form class="rfp-form" novalidate>'+fields+'<div class="rfp-submit-row"><p>Review your details and supporting documents before submission.</p><button type="submit" class="rfp-submit-button">Submit '+title+' <span>→</span></button></div><div class="rfp-form-message" role="status" aria-live="polite"></div></form></section>';
+   page.querySelector(".request-back-button").addEventListener("click",()=>window.showPage&&window.showPage("requestCenter",null));
+   document.body.appendChild(page);
+   const form=page.querySelector("form"),message=form.querySelector(".rfp-form-message"),fileInput=form.querySelector('input[type="file"]');
+   form.addEventListener("submit",async e=>{
+    e.preventDefault();if(!form.reportValidity())return;
+    const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent="Submitting…";
+    try{
+     const data=Object.fromEntries(new FormData(form).entries());
+     const a=window.LogisTechRequestCenterAPI.account(),company=String(a.activeCompany||a.ACTIVE_COMPANY||a.defaultCompany||a.DEFAULT_COMPANY||"GREENMETAL").toUpperCase();
+     data.company=company;data.amount=Number(data.amount);data.files=await window.LogisTechRequestCenterAPI.filePayload(fileInput);
+     const result=await api(action,data);
+     message.textContent=(result.message||"Submitted successfully.")+" Reference: "+(result.requestNo||"");message.className="rfp-form-message show";
+     form.reset();document.dispatchEvent(new Event("logistech:request-center-updated"));
+    }catch(err){message.textContent=err.message||String(err);message.className="rfp-form-message show error";}
+    finally{submit.disabled=false;submit.textContent="Submit "+title;}
+   });
+  }
+  const common='<section class="rfp-section"><div class="rfp-section-heading"><span>1</span><div><h2>Requestor & organization</h2><p>Confirm the department responsible for this request.</p></div></div><div class="rfp-fields"><label class="rfp-field"><span>Department <b>*</b></span><select name="department" required><option value="">Select department</option>'+deptOptions+'</select></label><label class="rfp-field"><span>Approving Head <b>*</b></span><input name="approvingHead" required placeholder="Name of department approver"></label></div></section>';
+  const docs='<section class="rfp-section"><div class="rfp-section-heading"><span>3</span><div><h2>Supporting documents</h2><p>Attach receipts, invoices, billing statements, quotations or other supporting files.</p></div></div><label class="rfp-upload"><span class="rfp-upload-icon">↑</span><strong>Supporting Documents</strong><span>Images and PDF files · maximum 5 MB per file</span><input type="file" name="files" accept="image/*,application/pdf" multiple></label></section>';
+  const reimbursementFields=common+'<section class="rfp-section"><div class="rfp-section-heading"><span>2</span><div><h2>Expense details</h2><p>Use this form only for expenses already paid personally by the employee.</p></div></div><div class="rfp-fields"><label class="rfp-field"><span>Expense Date <b>*</b></span><input type="date" name="expenseDate" required></label><label class="rfp-field"><span>Expense Category <b>*</b></span><select name="expenseCategory" required><option value="">Select category</option><option>Transportation</option><option>Meals</option><option>Supplies</option><option>Repairs and Maintenance</option><option>Communication</option><option>Others</option></select></label><label class="rfp-field"><span>Claimant / Payee</span><input name="payee" placeholder="Defaults to your account name"></label><label class="rfp-field"><span>Amount (PHP) <b>*</b></span><input type="number" name="amount" min="0.01" step="0.01" required placeholder="0.00"></label><label class="rfp-field"><span>Project / Class</span><input name="projectClass" placeholder="Optional project or class"></label><label class="rfp-field"><span>Sales Order Number</span><input name="salesOrder" placeholder="Optional SO reference"></label><label class="rfp-field rfp-field-wide"><span>Business Purpose / Explanation <b>*</b></span><textarea name="purpose" required rows="4" placeholder="Explain what was purchased or paid, and why it was necessary for company business."></textarea></label></div></section>'+docs;
+  const paymentFields=common+'<section class="rfp-section"><div class="rfp-section-heading"><span>2</span><div><h2>Supplier & payment details</h2><p>For direct company payments to a supplier, contractor or service provider.</p></div></div><div class="rfp-fields"><label class="rfp-field"><span>Supplier / Payee <b>*</b></span><input name="payee" required placeholder="Registered supplier or service provider"></label><label class="rfp-field"><span>Supplier TIN</span><input name="supplierTin" placeholder="Supplier TIN (if applicable)"></label><label class="rfp-field"><span>Nature of Payment <b>*</b></span><select name="paymentNature" required><option value="">Select nature</option><option>Materials / Supplies</option><option>Subcontractor</option><option>Professional / Technical Services</option><option>Transportation / Delivery</option><option>Utilities</option><option>Repairs and Maintenance</option><option>Rent / Lease</option><option>Other Services</option></select></label><label class="rfp-field"><span>Invoice / Billing No.</span><input name="invoiceBillingNo" placeholder="Invoice or billing statement number"></label><label class="rfp-field"><span>PO / Contract Reference</span><input name="poContractReference" placeholder="Optional PO or contract number"></label><label class="rfp-field"><span>Amount (PHP) <b>*</b></span><input type="number" name="amount" min="0.01" step="0.01" required placeholder="0.00"></label><label class="rfp-field"><span>Date Needed <b>*</b></span><input type="date" name="dateNeeded" required></label><label class="rfp-field"><span>Urgency <b>*</b></span><select name="urgency" required><option value="">Select urgency</option><option>Regular</option><option>Urgent</option><option>Emergency</option></select></label><label class="rfp-field"><span>Project / Class</span><input name="projectClass" placeholder="Optional project or cost class"></label><label class="rfp-field"><span>Sales Order Number</span><input name="salesOrder" placeholder="Optional SO reference"></label><label class="rfp-field"><span>Client Name</span><input name="clientName" placeholder="Optional client name"></label><label class="rfp-field rfp-field-wide"><span>Purpose / Payment Description <b>*</b></span><textarea name="purpose" required rows="4" placeholder="Describe the service, goods or obligation the company needs to pay."></textarea></label></div></section>'+docs;
+  addCard("Reimbursement","Claim repayment for an expense you already paid using your own money.","EMPLOYEE EXPENSE CLAIM","reimbursementRequest","↗");
+  addCard("Request for Payment","Request direct company payment to a supplier, contractor or service provider.","SUPPLIER / SERVICE PAYMENT","requestForPayment","₱");
+  createPage("reimbursementRequest","Reimbursement","Submit a claim for eligible company expenses you personally paid.",reimbursementFields,"requestCenterSubmitReimbursement");
+  createPage("requestForPayment","Request for Payment","Request the company to pay a supplier, contractor or service provider directly.",paymentFields,"requestCenterSubmitPaymentRequest");
+ });
+})();
