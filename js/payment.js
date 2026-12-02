@@ -90,8 +90,20 @@ const CUSTOMER_CREDIT_TRANSACTION_STORAGE_KEYS = [
 
 const PAYMENT_DASHBOARD_API_URL = "https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec";
 
-async function paymentDashboardAPI(action) {
-    const response = await fetch(PAYMENT_DASHBOARD_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: action, data: {} }) });
+function getPaymentDashboardSessionToken() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+        const account = saved.account || saved.user || saved.profile || saved;
+        return String(saved.sessionToken || saved.session_token || saved.token ||
+            account.sessionToken || account.session_token || account.token || "").trim();
+    } catch (error) {
+        return "";
+    }
+}
+
+async function paymentDashboardAPI(action, data) {
+    const requestData = Object.assign({}, data || {}, { sessionToken: getPaymentDashboardSessionToken() });
+    const response = await fetch(PAYMENT_DASHBOARD_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: action, data: requestData }) });
     const raw = await response.text();
     let result;
     try { result = JSON.parse(raw); } catch (error) { throw new Error("Invalid response from LOGIS-TECH database."); }
