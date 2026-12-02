@@ -67,6 +67,26 @@ function repairDemoData() {
       return map;
     };
 
+    // Align the seeded production-posting flag with the backend and dashboard.
+    const soSheet = ss.getSheetByName("SALES_ORDERS");
+    const soMap = requireColumns(soSheet, ["SO_NUMBER", "POSTED_TO_PRODUCTION"]);
+    const salesOrders = read("SALES_ORDERS");
+    const productionPostedRows = salesOrders.filter(r =>
+      String(r.SO_NUMBER || "").indexOf("SO-DEMO-") === 0 &&
+      ["TRUE", "YES", "1"].includes(String(r.POSTED_TO_PRODUCTION || "").trim().toUpperCase())
+    );
+    productionPostedRows.forEach(r => soSheet.getRange(r.__rowIndex, soMap.POSTED_TO_PRODUCTION).setValue("POSTED"));
+
+    // Normalize the Phase 2 ON-TIME label to the canonical ON_TIME value.
+    const completionSheet = ss.getSheetByName("PRODUCTION_COMPLETION_BATCHES");
+    const completionMap = requireColumns(completionSheet, ["BATCH_ID", "CLASSIFICATION"]);
+    const completionRows = read("PRODUCTION_COMPLETION_BATCHES");
+    const normalizedCompletionRows = completionRows.filter(r =>
+      String(r.BATCH_ID || "").indexOf("PCB-DEMO2-") === 0 &&
+      ["ON-TIME", "ONTIME"].includes(String(r.CLASSIFICATION || "").trim().toUpperCase())
+    );
+    normalizedCompletionRows.forEach(r => completionSheet.getRange(r.__rowIndex, completionMap.CLASSIFICATION).setValue("ON_TIME"));
+
     const rfSheet = ss.getSheetByName("REVOLVING_FUND_TRANSACTIONS");
     const rfRows = read("REVOLVING_FUND_TRANSACTIONS");
     const rfMap = requireColumns(rfSheet, ["TRANSACTION_ID", "TRANSACTION_TYPE"]);
@@ -102,7 +122,6 @@ function repairDemoData() {
     }
 
     const customers = read("CUSTOMERS");
-    const salesOrders = read("SALES_ORDERS");
     if (!customers.length || !salesOrders.length) {
       throw new Error("DEMO Customers or Sales Orders are missing. No credit repair was performed.");
     }
@@ -223,12 +242,15 @@ function repairDemoData() {
       database: "DEMO GEMCOR",
       revolvingFundExpenseRowsFixed: rfExpenses.length,
       preservedReplenishmentRows: rfReplenishments.length,
+      productionSalesOrdersMarkedPosted: productionPostedRows.length,
+      productionCompletionLabelsNormalized: normalizedCompletionRows.length,
       overpaymentPaymentsCreatedOrReused: finalPayments.length,
       linkedOverpaymentCreditLedgerRows: 6,
       removedSyntheticOpeningCreditRows: staleRows.length,
       paymentNumbers: createdPaymentNos,
       completedAt: stamp
     };
+    if (typeof touchSyncVersion === "function") touchSyncVersion();
     props.setProperty(markerKey, JSON.stringify(result));
     Logger.log(JSON.stringify(result));
     return result;
