@@ -123,10 +123,13 @@ function getJORegisterData(payload) {
     for (let i = 1; i < values.length; i++) {
       const row = values[i];
       const soNumber = String(row[soIndex] || "").trim();
-      const productionPostingStatus = postedToProductionIndex >= 0
-        ? String(row[postedToProductionIndex] || "").trim().toUpperCase()
-        : "";
-      if (!soNumber || productionPostingStatus !== "POSTED") continue;
+      const rawPostingStatus = postedToProductionIndex >= 0 ? row[postedToProductionIndex] : "";
+      const productionPostingStatus = String(rawPostingStatus == null ? "" : rawPostingStatus).trim().toUpperCase();
+      const isPostedToProduction =
+        rawPostingStatus === true ||
+        rawPostingStatus === 1 ||
+        ["POSTED", "TRUE", "YES", "1"].includes(productionPostingStatus);
+      if (!soNumber || !isPostedToProduction) continue;
       orders.push({
         soNumber: soNumber,
         soId: idIndex >= 0 ? String(row[idIndex] || "") : "",
