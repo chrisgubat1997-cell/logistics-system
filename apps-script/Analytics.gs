@@ -136,17 +136,48 @@ function saveFleetRecord(payload) {
       CREATED_AT: createdAt,
       UPDATED_AT: updatedAt
     };
-  } else if (type === "delivery" || type === "dr") {
+  } else if (type === "delivery") {
+    sheetName = "DELIVERIES";
+    idColumn = "DELIVERY_ID";
+    const so = record.soNumber ? findRecord(CONFIG.SHEETS.SALES_ORDERS, "SO_NUMBER", String(record.soNumber).trim()) : null;
+    values = {
+      DELIVERY_ID: record.id || fleetMakeId_("DEL"),
+      DELIVERY_NUMBER: record.deliveryNo || "",
+      SO_ID: record.soId || (so && so.SO_ID) || "",
+      SO_NUMBER: record.soNumber || "",
+      CUSTOMER_ID: record.customerId || (so && so.CUSTOMER_ID) || "",
+      CLIENT_NAME: record.client || (so && so.CLIENT_NAME) || "",
+      PROJECT: record.project || (so && so.PROJECT) || "",
+      VEHICLE_ID: vehicleId,
+      VEHICLE_CODE: vehicleCode,
+      TRIP_ID: record.tripId || "",
+      DATE_TRANSFER: fleetParseDate_(record.dateTransfer),
+      COMMITTED_DATE: fleetParseDate_(record.committedDate),
+      ACTUAL_DATE: fleetParseDate_(record.actualDate || record.dateDelivered),
+      LEAD_TIME: fleetNumberOrBlank_(record.leadTime),
+      DELIVERY_STATUS: record.deliveryStatus || "Pending",
+      DELAY_SOURCE: record.delaySource || "",
+      DELAY_REASON: record.delayReason || "",
+      REMARKS: record.remarks || "",
+      CREATED_BY: record.createdBy || "",
+      CREATED_AT: createdAt,
+      UPDATED_AT: updatedAt
+    };
+    ["DELIVERY_ID","DELIVERY_NUMBER","SO_ID","SO_NUMBER","CUSTOMER_ID","CLIENT_NAME","PROJECT","VEHICLE_ID","VEHICLE_CODE","TRIP_ID","DATE_TRANSFER","COMMITTED_DATE","ACTUAL_DATE","LEAD_TIME","DELIVERY_STATUS","DELAY_SOURCE","DELAY_REASON","REMARKS","CREATED_BY","CREATED_AT","UPDATED_AT"].forEach(function(header) {
+      fleetEnsureHeader_(sheetName, header);
+    });
+  } else if (type === "dr") {
     sheetName = CONFIG.SHEETS.DR_MONITORING;
     idColumn = "DR_MONITORING_ID";
+    const so = record.soNumber ? findRecord(CONFIG.SHEETS.SALES_ORDERS, "SO_NUMBER", String(record.soNumber).trim()) : null;
     values = {
       DR_MONITORING_ID: record.id || fleetMakeId_("DRM"),
       DR_ID: record.drId || "",
       DR_NUMBER: record.drNumber || record.deliveryNo || "",
-      SO_ID: record.soId || "",
+      SO_ID: record.soId || (so && so.SO_ID) || "",
       SO_NUMBER: record.soNumber || "",
-      CLIENT_NAME: record.client || "",
-      PROJECT: record.project || "",
+      CLIENT_NAME: record.client || (so && so.CLIENT_NAME) || "",
+      PROJECT: record.project || (so && so.PROJECT) || "",
       VEHICLE_ID: vehicleId,
       VEHICLE_CODE: vehicleCode,
       TRIP_ID: record.tripId || "",
@@ -201,7 +232,10 @@ function deleteFleetRecord(payload) {
   } else if (type === "maintenance") {
     sheetName = CONFIG.SHEETS.MAINTENANCE;
     idColumn = "MAINTENANCE_ID";
-  } else if (type === "delivery" || type === "dr") {
+  } else if (type === "delivery") {
+    sheetName = "DELIVERIES";
+    idColumn = "DELIVERY_ID";
+  } else if (type === "dr") {
     sheetName = CONFIG.SHEETS.DR_MONITORING;
     idColumn = "DR_MONITORING_ID";
   } else {
