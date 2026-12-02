@@ -25,8 +25,11 @@
     function getDatabaseName() {
         try {
             const account = JSON.parse(localStorage.getItem("logitechUser") || "{}");
-            const company = String(account.activeCompany || account.defaultCompany || "UNASSIGNED").toUpperCase();
-            return "LOGIS_TECH_LOCAL_CACHE_" + company;
+            // Keep every environment in its own IndexedDB database.
+            // LIVE and DEMO must never share cached Customers or Sales Orders.
+            const environment = String(account.databaseEnvironment || "LIVE").trim().toUpperCase() === "DEMO" ? "DEMO" : "LIVE";
+            const company = String(account.activeCompany || account.defaultCompany || "UNASSIGNED").trim().toUpperCase();
+            return "LOGIS_TECH_LOCAL_CACHE_" + environment + "_" + company;
         } catch (error) {
             return "LOGIS_TECH_LOCAL_CACHE_UNASSIGNED";
         }
