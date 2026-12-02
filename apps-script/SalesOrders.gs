@@ -11,56 +11,78 @@
 ========================================================= */
 
 function getSalesOrders(payload) {
-
   try {
+    const records = getAllRecords(CONFIG.SHEETS.SALES_ORDERS);
+    const soItems = getAllRecords(CONFIG.SHEETS.SALES_ORDER_ITEMS);
+    const drs = getAllRecords(CONFIG.SHEETS.DELIVERY_RECEIPTS);
+    const drItems = getAllRecords(CONFIG.SHEETS.DELIVERY_RECEIPT_ITEMS);
+    const payments = getAllRecords(CONFIG.SHEETS.PAYMENTS);
+    const countedPaymentStatuses = ["RECEIVED", "PAID", "CONFIRMED", "COMPLETED", "POSTED"];
 
-    const records =
-      getAllRecords(
-        CONFIG.SHEETS.SALES_ORDERS
-      );
+    const salesOrders = records.map(function(so) {
+      const soNumber = String(so.SO_NUMBER || "").trim();
+      const originalStatus = String(so.STATUS || "ACTIVE").trim().toUpperCase();
+      if (!soNumber || ["CANCELLED", "CANCELED", "VOID", "VOIDED"].includes(originalStatus)) return so;
 
-    return {
+      const items = soItems.filter(function(item) {
+        return String(item.SO_NUMBER || "").trim() === soNumber;
+      });
+      const relatedDRs = drs.filter(function(dr) {
+        return String(dr.SO_NUMBER || "").trim() === soNumber;
+      });
+      const deliveredDRs = relatedDRs.filter(function(dr) {
+        return String(dr.STATUS || "").trim().toUpperCase() === "DELIVERED";
+      });
+      const activeDRIds = {};
+      const activeDRNumbers = {};
+      deliveredDRs.forEach(function(dr) {
+        if (dr.DR_ID) activeDRIds[String(dr.DR_ID)] = true;
+        if (dr.DR_NUMBER) activeDRNumbers[String(dr.DR_NUMBER)] = true;
+      });
 
-      success: true,
+      let orderedQty = 0;
+      let deliveredQty = 0;
+      items.forEach(function(item) {
+        orderedQty += Number(item.SO_QTY || item.ORDERED_QTY || item.QTY || item.QUANTITY || 0);
+      });
+      drItems.forEach(function(item) {
+        const drId = String(item.DR_ID || "").trim();
+        const drNumber = String(item.DR_NUMBER || "").trim();
+        if ((drId && activeDRIds[drId]) || (drNumber && activeDRNumbers[drNumber])) {
+          deliveredQty += Number(item.PICK_QTY || item.DELIVERED_QTY || item.QTY || item.QUANTITY || 0);
+        }
+      });
 
-      salesOrders:
-        records,
+      let paidAmount = 0;
+      payments.forEach(function(payment) {
+        if (String(payment.SO_NUMBER || payment.SALES_ORDER || payment.SALES_ORDER_NUMBER || "").trim() !== soNumber) return;
+        if (!countedPaymentStatuses.includes(String(payment.PAYMENT_STATUS || payment.STATUS || "").trim().toUpperCase())) return;
+        paidAmount += Number(payment.SO_APPLIED_AMOUNT || payment.CASH_APPLIED_AMOUNT || payment.CURRENT_PAYMENT || payment.PAYMENT_AMOUNT || payment.AMOUNT || 0);
+      });
 
-      data:
-        records,
+      const soTotal = Number(so.GRAND_TOTAL || so.SO_TOTAL || so.TOTAL_AMOUNT || so.TOTAL || 0);
+      const paymentBalance = Math.max(0, Math.round((soTotal - paidAmount) * 100) / 100);
+      const deliveryComplete = orderedQty > 0 && deliveredQty + 0.000001 >= orderedQty;
+      const hasDeliveredQty = deliveredQty > 0;
+      let status = originalStatus || "ACTIVE";
 
-      count:
-        records.length
+      if (deliveryComplete && paymentBalance <= 0.005) status = "COMPLETED";
+      else if (deliveryComplete) status = "DELIVERED";
+      else if (hasDeliveredQty) status = "PARTIAL";
 
-    };
+      return Object.assign({}, so, {
+        STATUS: status,
+        DELIVERED_QTY: deliveredQty,
+        DELIVERY_BALANCE: Math.max(0, orderedQty - deliveredQty),
+        PAYMENT_BALANCE: paymentBalance
+      });
+    });
 
+    return { success: true, salesOrders: salesOrders, data: salesOrders, count: salesOrders.length };
   } catch (error) {
-
-    console.error(
-      "GET SALES ORDERS ERROR:",
-      error
-    );
-
-    return {
-
-      success: false,
-
-      message:
-        error.message,
-
-      error:
-        error.message,
-
-      salesOrders: [],
-
-      data: [],
-
-      count: 0
-
-    };
-
+    console.error("GET SALES ORDERS ERROR:", error);
+    return { success: false, message: error.message, error: error.message, salesOrders: [], data: [], count: 0 };
   }
-
 }
 
 
