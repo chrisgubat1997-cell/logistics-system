@@ -278,7 +278,7 @@ function savePlantItemProgress(payload) {
     const soCol=sh.indexOf("SO_NUMBER"), postCol=sh.indexOf("POSTED_TO_PRODUCTION"), rddCol=sh.indexOf("REQUIRED_DELIVERY_DATE");
     let posted=false,rdd="";
     for(let r=1;r<soValues.length;r++)if(String(soValues[r][soCol]||"").trim()===item.soNumber){
-      posted=postCol<0||String(soValues[r][postCol]||"").trim().toUpperCase()==="POSTED";
+      posted=postCol<0||plantIsPostedToProduction_(soValues[r][postCol]);
       rdd=rddCol>=0?plantDateKey_(soValues[r][rddCol]):"";break;
     }
     if(!posted)throw new Error("This Sales Order has not been posted to Production.");
