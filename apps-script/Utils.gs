@@ -11,12 +11,63 @@
 
 var ACTIVE_COMPANY_CONTEXT_ = null;
 
+function getDatabaseEnvironment_() {
+  const value = String(PropertiesService.getScriptProperties().getProperty("GLOBAL_DATABASE_ENVIRONMENT") || "LIVE").trim().toUpperCase();
+  return value === "DEMO" ? "DEMO" : "LIVE";
+}
+
+function getDatabaseEnvironmentVersion_() {
+  return String(PropertiesService.getScriptProperties().getProperty("GLOBAL_ENV_VERSION") || "1");
+}
+
+function getUsersSpreadsheetId_() {
+  return getDatabaseEnvironment_() === "DEMO"
+    ? CONFIG.DEMO_USERS_SPREADSHEET_ID
+    : AUTH_SPREADSHEET_ID;
+}
+
+function getOperationalDatabaseId_(company) {
+  const normalized = String(company || "GREENMETAL").trim().toUpperCase();
+  if (getDatabaseEnvironment_() === "DEMO") {
+    if (normalized === "GREENLIGHT") {
+      if (!CONFIG.DEMO_GREENLIGHT_DATABASE_SPREADSHEET_ID) {
+        throw new Error("GPI_DEMO_NOT_CONFIGURED: Greenlight DEMO is not configured yet. Please switch to GEMCOR.");
+      }
+      return CONFIG.DEMO_GREENLIGHT_DATABASE_SPREADSHEET_ID;
+    }
+    return CONFIG.DEMO_GREENMETAL_DATABASE_SPREADSHEET_ID;
+  }
+  return normalized === "GREENLIGHT"
+    ? CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
+    : CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+}
+
+function getDriveFolderId_(kind) {
+  const demo = getDatabaseEnvironment_() === "DEMO";
+  const map = demo ? {
+    ROOT: CONFIG.DEMO_ROOT_FOLDER_ID,
+    REQUEST_CENTER: CONFIG.DEMO_REQUEST_CENTER_ATTACHMENTS_FOLDER_ID,
+    HELP_FEEDBACK: CONFIG.DEMO_HELP_FEEDBACK_ATTACHMENTS_FOLDER_ID
+  } : {
+    ROOT: CONFIG.ROOT_FOLDER_ID,
+    REQUEST_CENTER: CONFIG.REQUEST_CENTER_ATTACHMENTS_FOLDER_ID,
+    HELP_FEEDBACK: CONFIG.HELP_FEEDBACK_ATTACHMENTS_FOLDER_ID
+  };
+  const id = map[kind];
+  if (!id) throw new Error("Drive storage is not configured for " + kind + " in " + (demo ? "DEMO" : "LIVE") + " mode.");
+  return id;
+}
+
+function assertSessionEnvironment_(session) {
+  if (!session || String(session.environmentVersion || "") !== getDatabaseEnvironmentVersion_()) {
+    throw new Error("ENVIRONMENT_CHANGED: The system environment was changed by an administrator. Please log in again.");
+  }
+}
+
 function getDatabase() {
   const context = ACTIVE_COMPANY_CONTEXT_;
   const company = context && context.company ? context.company : "GREENMETAL";
-  const spreadsheetId = company === "GREENLIGHT"
-    ? CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
-    : CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+  const spreadsheetId = getOperationalDatabaseId_(company);
   if (!spreadsheetId) throw new Error("No operational database is configured for " + company + ".");
   return SpreadsheetApp.openById(spreadsheetId);
 }
@@ -29,7 +80,7 @@ function getDatabase() {
 function getSheet(sheetName) {
 
   const ss = String(sheetName).toUpperCase() === "USERS"
-    ? SpreadsheetApp.openById(AUTH_SPREADSHEET_ID)
+    ? SpreadsheetApp.openById(getUsersSpreadsheetId_())
     : getDatabase();
 
   const sheet = ss.getSheetByName(sheetName);
@@ -53,9 +104,7 @@ function getSheet(sheetName) {
 
 function getRootFolder() {
 
-  return DriveApp.getFolderById(
-    CONFIG.ROOT_FOLDER_ID
-  );
+  return DriveApp.getFolderById(getDriveFolderId_("ROOT"));
 
 }
 
@@ -288,7 +337,7 @@ function getCurrentYear() {
    Client-supplied company values are never trusted.
 ========================================================= */
 function getCentralUsersSheet_() {
-  const ss = SpreadsheetApp.openById(AUTH_SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getUsersSpreadsheetId_());
   const sheet = ss.getSheetByName(USERS_SHEET_NAME);
   if (!sheet) throw new Error("Central USERS sheet not found.");
   return sheet;
@@ -326,6 +375,7 @@ function switchCompany_(payload) {
   let session;
   try { session = JSON.parse(sessionJson); }
   catch (error) { throw new Error("INVALID_SESSION: Please log in again."); }
+  assertSessionEnvironment_(session);
 
   const sheet = getCentralUsersSheet_();
   const values = sheet.getDataRange().getValues();
@@ -368,9 +418,7 @@ function switchCompany_(payload) {
     };
   }
 
-  const spreadsheetId = targetCompany === "GREENLIGHT"
-    ? CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
-    : CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+  const spreadsheetId = getOperationalDatabaseId_(targetCompany);
   if (!spreadsheetId) throw new Error("The operational database for " + targetCompany + " is not configured.");
 
   session.activeCompany = targetCompany;
@@ -406,6 +454,7 @@ function establishCompanyContext_(payload) {
   let session;
   try { session = JSON.parse(sessionJson); }
   catch (error) { throw new Error("INVALID_SESSION: Please log in again."); }
+  assertSessionEnvironment_(session);
 
   const sheet = getCentralUsersSheet_();
   const values = sheet.getDataRange().getValues();
@@ -450,9 +499,7 @@ function establishCompanyContext_(payload) {
     throw new Error("COMPANY_ACCESS_DENIED: This session is not authorized for the selected company.");
   }
 
-  const spreadsheetId = activeCompany === "GREENLIGHT"
-    ? CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
-    : CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+  const spreadsheetId = getOperationalDatabaseId_(activeCompany);
   if (!spreadsheetId) throw new Error("The operational database for " + activeCompany + " is not configured.");
 
   ACTIVE_COMPANY_CONTEXT_ = {
@@ -493,8 +540,9 @@ function authorizeRole_(payload, allowedRoles) {
   } catch (error) {
     throw new Error("INVALID_SESSION: Please log in again.");
   }
+  assertSessionEnvironment_(session);
 
-  const spreadsheet = SpreadsheetApp.openById(AUTH_SPREADSHEET_ID);
+  const spreadsheet = SpreadsheetApp.openById(getUsersSpreadsheetId_());
   const sheet = spreadsheet.getSheetByName("USERS");
   if (!sheet) throw new Error("USERS sheet not found.");
 
