@@ -85,6 +85,15 @@ function createAccount(payload) {
       ? requestedActiveCompany
       : "GREENMETAL";
 
+  if (getDatabaseEnvironment_() === "DEMO" &&
+      (companyAccess === "GREENLIGHT" || (companyAccess === "BOTH" && defaultCompany === "GREENLIGHT"))) {
+    return {
+      success: false,
+      code: "GPI_DEMO_NOT_CONFIGURED",
+      message: "GPI DEMO is not configured yet. In DEMO mode, create GEMCOR-only accounts or set BOTH accounts to GEMCOR as their default company."
+    };
+  }
+
 
   /* =======================================================
      VALIDATION
@@ -971,6 +980,9 @@ function loginUser(payload) {
 
       activeCompany:
         defaultCompany,
+
+      databaseEnvironment:
+        getDatabaseEnvironment_(),
 
       allowedCompanies:
         environmentAllowedCompanies,
