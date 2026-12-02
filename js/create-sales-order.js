@@ -273,50 +273,45 @@ async function loadCustomers() {
         true;
 
 
-    const result =
-        await createSOAPI(
-            "getCustomers"
-        );
+    let result = null;
 
-
-    searchInput.disabled =
-        false;
-
-
-    if (
-        !result ||
-        !result.success
-    ) {
-
-        console.error(
-            "FAILED TO LOAD CUSTOMERS:",
-            result
-        );
-
-
-        searchInput.value =
-            "";
-
-        searchInput.placeholder =
-            "Unable to load customers";
-
-        return;
-
+    if (navigator.onLine) {
+        try {
+            result = await createSOAPI("getCustomers");
+        } catch (error) {
+            console.warn("Online customer lookup failed; trying local cache.", error);
+        }
     }
 
+    if (!result || !result.success) {
+        try {
+            const cachedCustomers = window.LogisTechCache &&
+                typeof window.LogisTechCache.getCustomers === "function"
+                    ? await window.LogisTechCache.getCustomers()
+                    : [];
+            if (Array.isArray(cachedCustomers) && cachedCustomers.length > 0) {
+                result = { success: true, customers: cachedCustomers, source: "local-cache" };
+                console.info("Using cached customer directory for offline Sales Order entry.");
+            }
+        } catch (cacheError) {
+            console.warn("Unable to read cached customers:", cacheError);
+        }
+    }
+
+    searchInput.disabled = false;
+
+    if (!result || !result.success) {
+        console.error("FAILED TO LOAD CUSTOMERS:", result);
+        searchInput.value = "";
+        searchInput.placeholder = "No cached customer list available";
+        alert("Customer list is not available offline on this device. Connect to the internet and open the Sales Order module once to download the latest customer list.");
+        return;
+    }
 
     soCustomers =
-        Array.isArray(
-            result.customers
-        )
+        Array.isArray(result.customers)
             ? result.customers
-            : (
-                Array.isArray(
-                    result.data
-                )
-                    ? result.data
-                    : []
-            );
+            : (Array.isArray(result.data) ? result.data : []);
 
 
     console.log(
