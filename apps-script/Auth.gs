@@ -821,6 +821,17 @@ function loginUser(payload) {
     };
   }
 
+  if (getDatabaseEnvironment_() === "DEMO" && defaultCompany === "GREENLIGHT") {
+    return {
+      success: false,
+      code: "GPI_DEMO_NOT_CONFIGURED",
+      message: "Greenlight DEMO is not configured yet. Please ask the administrator to assign GEMCOR as your default company for DEMO testing."
+    };
+  }
+
+  const environmentAllowedCompanies = getDatabaseEnvironment_() === "DEMO"
+    ? allowedCompanies.filter(function(company) { return company === "GREENMETAL"; })
+    : allowedCompanies;
 
   /* =======================================================
      CHECK ACCOUNT STATUS
@@ -962,7 +973,7 @@ function loginUser(payload) {
         defaultCompany,
 
       allowedCompanies:
-        allowedCompanies,
+        environmentAllowedCompanies,
 
       sessionToken:
         sessionToken
