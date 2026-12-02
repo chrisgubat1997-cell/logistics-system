@@ -419,7 +419,7 @@ function upsertMessagingReadStatus_(threadId, userId, messageId, readAt) {
 
 function getMessagingUsers(payload) {
   const account = authorizeRole_(payload, MESSAGING_ALLOWED_ROLES_);
-  const sheet = SpreadsheetApp.openById(AUTH_SPREADSHEET_ID).getSheetByName(USERS_SHEET_NAME);
+  const sheet = SpreadsheetApp.openById(getUsersSpreadsheetId_()).getSheetByName(USERS_SHEET_NAME);
   if (!sheet) throw new Error("USERS sheet not found.");
   const values = sheet.getDataRange().getValues();
   if (values.length < 2) return { success: true, users: [] };
@@ -501,7 +501,7 @@ function getMessagingUsersInternal_() {
   if (cached) {
     try { return JSON.parse(cached); } catch (e) { cache.remove(cacheKey); }
   }
-  const sheet=SpreadsheetApp.openById(AUTH_SPREADSHEET_ID).getSheetByName(USERS_SHEET_NAME);
+  const sheet=SpreadsheetApp.openById(getUsersSpreadsheetId_()).getSheetByName(USERS_SHEET_NAME);
   if (!sheet) throw new Error("USERS sheet not found.");
   const values=sheet.getDataRange().getValues();
   if (values.length<2) return [];
