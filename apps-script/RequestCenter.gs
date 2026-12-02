@@ -155,6 +155,72 @@ function requestCenterSubmitRfp(payload) {
     attachments: attachments, attachmentWarning: attachmentWarning };
 }
 
+
+/* Dedicated Reimbursement and Request for Payment workflows.
+   These are stored separately from Cash Advance / Liquidation records. */
+function requestCenterSubmitReimbursement(payload) {
+  const actor = rcActor_(payload);
+  const company = rcCompany_(payload.company, actor);
+  const required = ["department","expenseDate","expenseCategory","amount","purpose","approvingHead"];
+  required.forEach(k => { if (String(payload[k] || "").trim() === "") throw new Error("Please complete " + k + "."); });
+  const amount = Number(payload.amount);
+  if (!isFinite(amount) || amount <= 0) throw new Error("Enter a reimbursement amount greater than zero.");
+  const ss = rcDb_(company), now = new Date();
+  const reimbursementNo = nextReimbursementNumber_(company, now);
+  const reimbursementId = Utilities.getUuid();
+  rcAppend_(ss, CONFIG.SHEETS.REIMBURSEMENTS_MASTER, {
+    REIMBURSEMENT_ID: reimbursementId, REIMBURSEMENT_NO: reimbursementNo,
+    REQUEST_DATE: now, REQUESTOR_USER_ID: actor.userId, REQUESTOR_NAME: actor.name,
+    REQUESTOR_EMAIL: actor.email, COMPANY: company, DEPARTMENT: String(payload.department).trim(),
+    EXPENSE_DATE: payload.expenseDate, EXPENSE_CATEGORY: String(payload.expenseCategory).trim(),
+    PAYEE_CLAIMANT: String(payload.payee || actor.name).trim(), AMOUNT: amount,
+    PROJECT_CLASS: String(payload.projectClass || "").trim(), SO_NUMBER: String(payload.salesOrder || "").trim(),
+    DETAILS_PURPOSE: String(payload.purpose).trim(), APPROVING_HEAD: String(payload.approvingHead).trim(),
+    STATUS: "SUBMITTED", APPROVED_AMOUNT: "", APPROVED_DATE: "", PAYMENT_DATE: "",
+    DEPOSIT_REFERENCE: "", CREATED_AT: now, UPDATED_AT: now
+  });
+  let attachments = [], attachmentWarning = "";
+  try { attachments = rcUploadFiles_(payload.files, company, reimbursementNo, actor, {
+    requestId: reimbursementId, requestNo: reimbursementNo, documentType: "REIMBURSEMENT_RECEIPT"
+  }); } catch (e) { attachmentWarning = e.message || String(e); }
+  return { success: true, reimbursementId: reimbursementId, requestNo: reimbursementNo,
+    message: attachmentWarning ? "Reimbursement saved, but an attachment upload failed: " + attachmentWarning : "Reimbursement submitted successfully.",
+    attachments: attachments, attachmentWarning: attachmentWarning };
+}
+
+function requestCenterSubmitPaymentRequest(payload) {
+  const actor = rcActor_(payload);
+  const company = rcCompany_(payload.company, actor);
+  const required = ["department","payee","paymentNature","amount","dateNeeded","urgency","purpose","approvingHead"];
+  required.forEach(k => { if (String(payload[k] || "").trim() === "") throw new Error("Please complete " + k + "."); });
+  const amount = Number(payload.amount);
+  if (!isFinite(amount) || amount <= 0) throw new Error("Enter a payment request amount greater than zero.");
+  const ss = rcDb_(company), now = new Date();
+  const requestNo = nextPaymentRequestNumber_(company, now);
+  const requestId = Utilities.getUuid();
+  rcAppend_(ss, CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER, {
+    PAYMENT_REQUEST_ID: requestId, PAYMENT_REQUEST_NO: requestNo, REQUEST_DATE: now,
+    REQUESTOR_USER_ID: actor.userId, REQUESTOR_NAME: actor.name, REQUESTOR_EMAIL: actor.email,
+    COMPANY: company, DEPARTMENT: String(payload.department).trim(),
+    SUPPLIER_PAYEE: String(payload.payee).trim(), SUPPLIER_TIN: String(payload.supplierTin || "").trim(),
+    PAYMENT_NATURE: String(payload.paymentNature).trim(), INVOICE_BILLING_NO: String(payload.invoiceBillingNo || "").trim(),
+    PO_CONTRACT_REFERENCE: String(payload.poContractReference || "").trim(), AMOUNT: amount,
+    DATE_NEEDED: payload.dateNeeded, URGENCY: String(payload.urgency).trim(),
+    PROJECT_CLASS: String(payload.projectClass || "").trim(), SO_NUMBER: String(payload.salesOrder || "").trim(),
+    CLIENT_NAME: String(payload.clientName || "").trim(), DETAILS_PURPOSE: String(payload.purpose).trim(),
+    APPROVING_HEAD: String(payload.approvingHead).trim(), STATUS: "SUBMITTED",
+    APPROVED_AMOUNT: "", APPROVED_DATE: "", PAYMENT_DATE: "", PAYMENT_REFERENCE: "",
+    CREATED_AT: now, UPDATED_AT: now
+  });
+  let attachments = [], attachmentWarning = "";
+  try { attachments = rcUploadFiles_(payload.files, company, requestNo, actor, {
+    requestId: requestId, requestNo: requestNo, documentType: "PAYMENT_REQUEST_SUPPORT"
+  }); } catch (e) { attachmentWarning = e.message || String(e); }
+  return { success: true, requestId: requestId, requestNo: requestNo,
+    message: attachmentWarning ? "Payment request saved, but an attachment upload failed: " + attachmentWarning : "Request for Payment submitted successfully.",
+    attachments: attachments, attachmentWarning: attachmentWarning };
+}
+
 function requestCenterGetMyRequests(payload) {
   const actor = rcActor_(payload);
   const companies = rcAvailableCompanies_(actor);
@@ -166,6 +232,12 @@ function requestCenterGetMyRequests(payload) {
     rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER))
       .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
       .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.LIQUIDATION_NO, REQUEST_DATE: r.LIQUIDATION_DATE, REQUEST_TYPE: "LIQUIDATION", AMOUNT: r.TOTAL_EXPENSES })));
+    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REIMBURSEMENTS_MASTER))
+      .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
+      .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.REIMBURSEMENT_NO, REQUEST_TYPE: "REIMBURSEMENT" })));
+    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER))
+      .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
+      .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.PAYMENT_REQUEST_NO, REQUEST_TYPE: "REQUEST FOR PAYMENT" })));
   });
   records.sort((a,b) => new Date(b.REQUEST_DATE || b.CREATED_AT || 0) - new Date(a.REQUEST_DATE || a.CREATED_AT || 0));
   return { success: true, records: records };
@@ -283,6 +355,22 @@ function requestCenterGetAccountingRequests(payload) {
         type:r.REQUEST_TYPE, status:r.STATUS, requestId:r.REQUEST_ID, recordType:"REQUEST"
       });
     });
+    rcRows_(ss.getSheetByName(CONFIG.SHEETS.REIMBURSEMENTS_MASTER)).forEach(r => records.push({
+      requestNo:r.REIMBURSEMENT_NO, date:r.REQUEST_DATE, requestor:r.REQUESTOR_NAME,
+      amount:r.AMOUNT, approvedAmount:r.APPROVED_AMOUNT, liquidatedAmount:0, remainingBalance:0,
+      settlementStatus:"", details:r.DETAILS_PURPOSE, salesOrder:r.SO_NUMBER, projectClass:r.PROJECT_CLASS,
+      department:r.DEPARTMENT, company:r.COMPANY, type:"REIMBURSEMENT", status:r.STATUS,
+      requestId:r.REIMBURSEMENT_ID, recordType:"REIMBURSEMENT", paymentDate:r.PAYMENT_DATE,
+      paymentReference:r.DEPOSIT_REFERENCE, payee:r.PAYEE_CLAIMANT, expenseCategory:r.EXPENSE_CATEGORY
+    }));
+    rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER)).forEach(r => records.push({
+      requestNo:r.PAYMENT_REQUEST_NO, date:r.REQUEST_DATE, requestor:r.REQUESTOR_NAME,
+      amount:r.AMOUNT, approvedAmount:r.APPROVED_AMOUNT, liquidatedAmount:0, remainingBalance:0,
+      settlementStatus:"", details:r.DETAILS_PURPOSE, salesOrder:r.SO_NUMBER, projectClass:r.PROJECT_CLASS,
+      department:r.DEPARTMENT, company:r.COMPANY, type:"REQUEST FOR PAYMENT", status:r.STATUS,
+      requestId:r.PAYMENT_REQUEST_ID, recordType:"REQUEST_FOR_PAYMENT", paymentDate:r.PAYMENT_DATE,
+      paymentReference:r.PAYMENT_REFERENCE, payee:r.SUPPLIER_PAYEE, paymentNature:r.PAYMENT_NATURE
+    }));
     liquidations.forEach(r => records.push({
       requestNo:r.LIQUIDATION_NO, parentRequestNo:r.REQUEST_NO, date:r.LIQUIDATION_DATE,
       requestor:r.REQUESTOR_NAME, amount:r.TOTAL_EXPENSES, approvedAmount:r.APPROVED_CA_AMOUNT,
@@ -302,12 +390,19 @@ function requestCenterUpdateStatus(payload) {
   const requestNo = String(payload.requestNo || "").trim();
   const recordType = String(payload.recordType || "REQUEST").toUpperCase();
   const status = String(payload.status || "").trim().toUpperCase();
-  const allowed = ["SUBMITTED","FOR APPROVAL","FOR ACCOUNTING","PROCESSING","FOR PAYMENT","COMPLETED","RETURNED","REJECTED","APPROVED","RELEASED"];
+  const allowed = ["SUBMITTED","FOR APPROVAL","FOR ACCOUNTING","PROCESSING","FOR PAYMENT","COMPLETED","PAID","DEPOSITED","RETURNED","REJECTED","APPROVED","RELEASED","CANCELLED"];
   if (!requestNo || allowed.indexOf(status) < 0) throw new Error("Invalid record number or status.");
   const ss = rcDb_(company);
+  const recordConfig = {
+    LIQUIDATION: { sheet: CONFIG.SHEETS.LIQUIDATION_MASTER, number: "LIQUIDATION_NO" },
+    REIMBURSEMENT: { sheet: CONFIG.SHEETS.REIMBURSEMENTS_MASTER, number: "REIMBURSEMENT_NO" },
+    REQUEST_FOR_PAYMENT: { sheet: CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER, number: "PAYMENT_REQUEST_NO" },
+    REQUEST: { sheet: CONFIG.SHEETS.REQUESTS_MASTER, number: "REQUEST_NO" }
+  }[recordType];
+  if (!recordConfig) throw new Error("Unsupported Request Center record type.");
   const isLiq = recordType === "LIQUIDATION";
-  const sheetName = isLiq ? CONFIG.SHEETS.LIQUIDATION_MASTER : CONFIG.SHEETS.REQUESTS_MASTER;
-  const numberHeader = isLiq ? "LIQUIDATION_NO" : "REQUEST_NO";
+  const sheetName = recordConfig.sheet;
+  const numberHeader = recordConfig.number;
   const sh = ss.getSheetByName(sheetName);
   const values = sh.getDataRange().getValues(), headers = values[0].map(String);
   const numberCol = headers.indexOf(numberHeader);
@@ -320,6 +415,8 @@ function requestCenterUpdateStatus(payload) {
     approvedValue = amount;
     sh.getRange(rowIndex + 1, headers.indexOf("APPROVED_AMOUNT") + 1).setValue(amount);
   }
+  if (status === "DEPOSITED" && recordType !== "REIMBURSEMENT") throw new Error("Deposited status is only valid for reimbursements.");
+  if (status === "PAID" && recordType !== "REQUEST_FOR_PAYMENT" && recordType !== "REQUEST") throw new Error("Paid status is only valid for payment requests.");
   const requestTypeIndex = headers.indexOf("REQUEST_TYPE");
   const isCashAdvance = !isLiq && requestTypeIndex >= 0 && String(values[rowIndex][requestTypeIndex]).toUpperCase() === "CASH ADVANCE (CA)";
   if (isCashAdvance && ["APPROVED","RELEASED"].includes(status) && approvedValue <= 0) {
@@ -333,6 +430,9 @@ function requestCenterUpdateStatus(payload) {
   } else {
     if (status === "APPROVED" && headers.indexOf("APPROVED_DATE") >= 0) sh.getRange(rowIndex + 1, headers.indexOf("APPROVED_DATE") + 1).setValue(new Date());
     if (status === "RELEASED" && headers.indexOf("RELEASED_DATE") >= 0) sh.getRange(rowIndex + 1, headers.indexOf("RELEASED_DATE") + 1).setValue(new Date());
+    if ((status === "DEPOSITED" || status === "PAID") && headers.indexOf("PAYMENT_DATE") >= 0) sh.getRange(rowIndex + 1, headers.indexOf("PAYMENT_DATE") + 1).setValue(payload.paymentDate || new Date());
+    const refHeader = recordType === "REIMBURSEMENT" ? "DEPOSIT_REFERENCE" : "PAYMENT_REFERENCE";
+    if (payload.paymentReference && headers.indexOf(refHeader) >= 0) sh.getRange(rowIndex + 1, headers.indexOf(refHeader) + 1).setValue(String(payload.paymentReference).trim());
   }
   return { success:true, message:"Record status updated.", requestNo:requestNo, status:status };
 }
