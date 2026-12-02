@@ -33,6 +33,11 @@ function plantProgressHeaderMap_(sheet) {
   return map;
 }
 
+function plantIsPostedToProduction_(value) {
+  if (value === true || value === 1) return true;
+  return ["POSTED", "TRUE", "YES", "1"].includes(String(value == null ? "" : value).trim().toUpperCase());
+}
+
 function getPlantMonitoringData(payload) {
   try {
     const user = requireProductionOrdersUser_(payload, ["ADMIN","PRODUCTION"]);
@@ -71,7 +76,7 @@ function getPlantMonitoringData(payload) {
     const postedOrders={};
     for(let r=1;r<soValues.length;r++){
       const row=soValues[r], so=String(row[soIdx]||"").trim();
-      if(!so || (postIdx>=0 && String(row[postIdx]||"").trim().toUpperCase()!=="POSTED")) continue;
+      if(!so || (postIdx>=0 && !plantIsPostedToProduction_(row[postIdx]))) continue;
       postedOrders[so]={
         soNumber:so, jobOrder:joIdx>=0?String(row[joIdx]||"").trim():"",
         clientName:clientIdx>=0?String(row[clientIdx]||""):"",
@@ -189,14 +194,14 @@ function getProductionAccuracyDashboard(payload){
     const sh=so[0].map(v=>String(v||"").trim().toUpperCase()),ih=it[0].map(v=>String(v||"").trim().toUpperCase()),idx=(h,n)=>h.indexOf(n);
     const soIdx=idx(sh,"SO_NUMBER"),postIdx=idx(sh,"POSTED_TO_PRODUCTION"),postDateIdx=idx(sh,"PRODUCTION_POSTED_AT"),statusIdx=idx(sh,"STATUS"),itemSoIdx=idx(ih,"SO_NUMBER"),qtyIdx=idx(ih,"QTY");
     if(soIdx<0||itemSoIdx<0||qtyIdx<0)throw new Error("Sales Order quantity or posting columns are missing.");
-    const posted={};for(let i=1;i<so.length;i++){const row=so[i],number=String(row[soIdx]||"").trim();if(!number||(postIdx>=0&&String(row[postIdx]||"").trim().toUpperCase()!=="POSTED")||(statusIdx>=0&&String(row[statusIdx]||"").trim().toUpperCase()==="CANCELLED"))continue;const date=postDateIdx>=0?plantDateKey_(row[postDateIdx]):"";if(date)posted[number]={date:date,qty:0};}
+    const posted={};for(let i=1;i<so.length;i++){const row=so[i],number=String(row[soIdx]||"").trim();if(!number||(postIdx>=0&&!plantIsPostedToProduction_(row[postIdx]))||(statusIdx>=0&&String(row[statusIdx]||"").trim().toUpperCase()==="CANCELLED"))continue;const date=postDateIdx>=0?plantDateKey_(row[postDateIdx]):"";if(date)posted[number]={date:date,qty:0};}
     for(let i=1;i<it.length;i++){const row=it[i],number=String(row[itemSoIdx]||"").trim();if(posted[number])posted[number].qty+=Math.max(0,Number(row[qtyIdx])||0);}
     const endKey=Utilities.formatDate(new Date(year,month,0,23,59,59),tz,"yyyy-MM-dd"),monthKey=year+"-"+String(month).padStart(2,"0");
     let receivedMonth=0,receivedToDate=0;Object.keys(posted).forEach(k=>{const p=posted[k];if(p.date.slice(0,7)===monthKey)receivedMonth+=p.qty;if(p.date<=endKey)receivedToDate+=p.qty;});
     const bs=getPlantCompletionBatchSheet_(),bv=bs.getDataRange().getValues(),bh={};bs.getRange(1,1,1,bs.getLastColumn()).getValues()[0].forEach((v,i)=>{const k=String(v||"").trim().toUpperCase();if(k)bh[k]=i;});
     const trend=[];for(let off=5;off>=0;off--){const d=new Date(year,month-1-off,1);trend.push({year:d.getFullYear(),month:d.getMonth()+1,label:Utilities.formatDate(d,tz,"MMM"),ahead:0,onTime:0,delayed:0,unclassified:0});}
     let completedMonth=0,completedToDate=0,ahead=0,onTime=0,delayed=0,unclassified=0;
-    for(let i=1;i<bv.length;i++){const row=bv[i],date=plantDateKey_(row[bh.COMPLETED_DATE]),qty=Number(row[bh.COMPLETED_QTY]||0),soNumber=String(row[bh.SO_NUMBER]||"").trim();if(!date||!posted[soNumber]||date>endKey)continue;completedToDate+=qty;if(date.slice(0,7)!==monthKey)continue;completedMonth+=qty;const cls=String(row[bh.CLASSIFICATION]||"UNCLASSIFIED").toUpperCase();if(cls==="AHEAD")ahead+=qty;else if(cls==="ON_TIME")onTime+=qty;else if(cls==="DELAYED")delayed+=qty;else unclassified+=qty;const t=trend.find(x=>x.year===Number(date.slice(0,4))&&x.month===Number(date.slice(5,7)));if(t){if(cls==="AHEAD")t.ahead+=qty;else if(cls==="ON_TIME")t.onTime+=qty;else if(cls==="DELAYED")t.delayed+=qty;else t.unclassified+=qty;}}
+    for(let i=1;i<bv.length;i++){const row=bv[i],date=plantDateKey_(row[bh.COMPLETED_DATE]),qty=Number(row[bh.COMPLETED_QTY]||0),soNumber=String(row[bh.SO_NUMBER]||"").trim();if(!date||!posted[soNumber]||date>endKey)continue;completedToDate+=qty;if(date.slice(0,7)!==monthKey)continue;completedMonth+=qty;const rawClass=String(row[bh.CLASSIFICATION]||"UNCLASSIFIED").trim().toUpperCase().replace(/-/g,"_").replace(/\s+/g,"_");const cls=rawClass==="ONTIME"?"ON_TIME":rawClass;if(cls==="AHEAD")ahead+=qty;else if(cls==="ON_TIME")onTime+=qty;else if(cls==="DELAYED")delayed+=qty;else unclassified+=qty;const t=trend.find(x=>x.year===Number(date.slice(0,4))&&x.month===Number(date.slice(5,7)));if(t){if(cls==="AHEAD")t.ahead+=qty;else if(cls==="ON_TIME")t.onTime+=qty;else if(cls==="DELAYED")t.delayed+=qty;else t.unclassified+=qty;}}
     const classified=ahead+onTime+delayed;
     return {success:true,year:year,month:month,receivedThisMonth:receivedMonth,receivedToDate:receivedToDate,completedThisMonth:completedMonth,completedToDate:completedToDate,remainingBalance:Math.max(0,receivedToDate-completedToDate),completionRate:receivedToDate?Math.min(100,completedToDate/receivedToDate*100):0,aheadQty:ahead,onTimeQty:onTime,delayedQty:delayed,unclassifiedQty:unclassified,onTimeAccuracy:classified?onTime/classified*100:0,classifiedCompletedQty:classified,monthlyTrend:trend,legacyBaselineIncluded:true};
   }catch(error){return {success:false,message:error.message||String(error)};}
