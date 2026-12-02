@@ -217,6 +217,7 @@
             ["deliveryReceipts", "getDeliveryReceipts"],
             ["invoices", "getInvoices"],
             ["payments", "getPayments"],
+            ["fleetAnalytics", "getFleetAnalyticsData"],
             ["productionAccuracy", "getProductionAccuracyDashboard"]
         ];
 
@@ -251,7 +252,7 @@
                         throw new Error(result.error || (entry[1] + " failed"));
                     }
 
-                    return [entry[0], entry[0] === "productionAccuracy" ? result : normalizeDashboardRecords(result, entry[0])];
+                    return [entry[0], (entry[0] === "productionAccuracy" || entry[0] === "fleetAnalytics") ? result : normalizeDashboardRecords(result, entry[0])];
                 } catch (error) {
                     console.warn("Dashboard API request failed:", entry[1], error);
                     return [entry[0], null];
@@ -264,36 +265,43 @@
             apiData[entry[0]] = entry[1];
         });
 
-        const salesOrders =
-            apiData.salesOrders !== null
-                ? apiData.salesOrders
-                : readStorageArray(STORAGE_KEYS.salesOrders);
+        const demoMode = (function () {
+            try {
+                const account = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+                return String(account.databaseEnvironment || "LIVE").trim().toUpperCase() === "DEMO";
+            } catch (error) {
+                return false;
+            }
+        })();
+        const fallback = function (keys) {
+            // Never allow legacy LIVE localStorage records to leak into DEMO.
+            return demoMode ? [] : readStorageArray(keys);
+        };
 
-        const deliveryReceipts =
-            apiData.deliveryReceipts !== null
-                ? apiData.deliveryReceipts
-                : readStorageArray(STORAGE_KEYS.deliveryReceipts);
+        const salesOrders = apiData.salesOrders !== null
+            ? apiData.salesOrders
+            : fallback(STORAGE_KEYS.salesOrders);
 
-        const invoices =
-            apiData.invoices !== null
-                ? apiData.invoices
-                : readStorageArray(STORAGE_KEYS.invoices);
+        const deliveryReceipts = apiData.deliveryReceipts !== null
+            ? apiData.deliveryReceipts
+            : fallback(STORAGE_KEYS.deliveryReceipts);
 
-        const payments =
-            apiData.payments !== null
-                ? apiData.payments
-                : readStorageArray(STORAGE_KEYS.payments);
+        const invoices = apiData.invoices !== null
+            ? apiData.invoices
+            : fallback(STORAGE_KEYS.invoices);
 
-        // The current API exposes delivery receipts rather than a separate
-        // getDeliveries action. Use those records for delivery dashboard metrics.
-        const deliveries =
-            deliveryReceipts.length
-                ? deliveryReceipts
-                : readStorageArray(STORAGE_KEYS.deliveries);
+        const payments = apiData.payments !== null
+            ? apiData.payments
+            : fallback(STORAGE_KEYS.payments);
 
-        // Fleet records currently have no dedicated list action in the main router.
-        const fleet =
-            readStorageArray(STORAGE_KEYS.fleet);
+        const fleetPayload = apiData.fleetAnalytics;
+        const deliveries = fleetPayload && Array.isArray(fleetPayload.deliveries)
+            ? fleetPayload.deliveries
+            : (demoMode ? [] : fallback(STORAGE_KEYS.deliveries));
+
+        const fleet = fleetPayload && Array.isArray(fleetPayload.vehicles)
+            ? fleetPayload.vehicles
+            : fallback(STORAGE_KEYS.fleet);
 
         return {
             salesOrders: salesOrders,
@@ -1843,6 +1851,8 @@
                     record,
                     [
                         "committedDate",
+                        "COMMITTED_DATE",
+                        "date_committed",
                         "dateCommitted",
                         "committed",
                         "commitmentDate"
@@ -1857,6 +1867,8 @@
                     record,
                     [
                         "actualDate",
+                        "ACTUAL_DATE",
+                        "actual_date",
                         "dateDelivered",
                         "deliveredDate",
                         "deliveryDate"
@@ -1959,7 +1971,8 @@
         return [
             "available",
             "ready",
-            "idle"
+            "idle",
+            "active"
         ].includes(status);
 
     }
@@ -2091,7 +2104,17 @@
 
             "orderValue",
 
-            "salesOrderValue"
+            "salesOrderValue",
+            "GRAND_TOTAL",
+            "TOTAL_SALES",
+            "AMOUNT_DUE",
+            "FINAL_AMOUNT_DUE",
+            "CURRENT_PAYMENT",
+            "TOTAL_PAID",
+            "SO_TOTAL",
+            "DR_TOTAL",
+            "DR_AMOUNT",
+            "NET_OF_VAT"
 
         ];
 
@@ -2408,9 +2431,14 @@
                 "Status",
                 "orderStatus",
                 "deliveryStatus",
+                "delivery_status",
+                "DELIVERY_STATUS",
                 "invoiceStatus",
+                "invoice_status",
                 "paymentStatus",
-                "vehicleStatus"
+                "payment_status",
+                "vehicleStatus",
+                "vehicle_status"
             ]
         );
 
