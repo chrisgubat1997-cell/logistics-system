@@ -21,6 +21,15 @@ const CONFIG = {
   GREENLIGHT_DATABASE_SPREADSHEET_ID:
     "1aEtv37K3hQuR_MRRoljpc5RUwlrVPr6Xco4SIUKQqjg",
 
+  // DEMO environment: GEMCOR trial is configured; GPI is intentionally disabled.
+  DEMO_USERS_SPREADSHEET_ID:
+    "1cQYID6FVDALklQCYKqK3oRkQEMTG9CzLLq_kD2UJjA0",
+
+  DEMO_GREENMETAL_DATABASE_SPREADSHEET_ID:
+    "17zLc8rl6tB_Rd5i9yHiEtkwmtSNDsWXiFX76ZuwwmpY",
+
+  DEMO_GREENLIGHT_DATABASE_SPREADSHEET_ID: "",
+
 
   // =======================================================
   // MAIN DRIVE FOLDER
@@ -36,6 +45,15 @@ const CONFIG = {
   // Dedicated Drive folder for Help & Feedback uploads.
   HELP_FEEDBACK_ATTACHMENTS_FOLDER_ID:
     "1F2Fd-AOgKeW9YBI8w7u7gHB_RiiW5Xtq",
+
+  DEMO_ROOT_FOLDER_ID:
+    "1RBfN_IJfuF6RdU2W0cOoeps7R5HtJOFM",
+
+  DEMO_REQUEST_CENTER_ATTACHMENTS_FOLDER_ID:
+    "16wTqS8yYYj1T7-7t_4KmljNAsb5c0BwU",
+
+  DEMO_HELP_FEEDBACK_ATTACHMENTS_FOLDER_ID:
+    "1tcJV6ZJW1i19sNw_G38on8vm7-Kq3Dhd",
 
 
   // =======================================================
