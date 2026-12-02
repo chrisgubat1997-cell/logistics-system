@@ -43,6 +43,21 @@ function rcDb_(company) {
   return SpreadsheetApp.openById(id);
 }
 
+// Return only operational databases configured for the active global environment.
+// DEMO currently supports GEMCOR only; never let an unavailable GPI database
+// abort a combined Request Center read for an account with BOTH company access.
+function rcAvailableCompanies_(actor) {
+  const access = Array.isArray(actor.companyAccess) && actor.companyAccess.length
+    ? actor.companyAccess
+    : [actor.company];
+  const environment = typeof getDatabaseEnvironment_ === "function"
+    ? String(getDatabaseEnvironment_()).toUpperCase()
+    : "LIVE";
+  return access.map(c => String(c || "").trim().toUpperCase())
+    .filter((c, i, all) => ["GREENMETAL", "GREENLIGHT"].includes(c) && all.indexOf(c) === i)
+    .filter(c => environment !== "DEMO" || c === "GREENMETAL");
+}
+
 function rcRows_(sheet) {
   const values = sheet.getDataRange().getValues();
   if (values.length < 2) return [];
@@ -142,7 +157,7 @@ function requestCenterSubmitRfp(payload) {
 
 function requestCenterGetMyRequests(payload) {
   const actor = rcActor_(payload);
-  const companies = actor.companyAccess.length ? actor.companyAccess : [actor.company];
+  const companies = rcAvailableCompanies_(actor);
   let records = [];
   companies.forEach(company => {
     rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER))
@@ -158,7 +173,7 @@ function requestCenterGetMyRequests(payload) {
 
 function requestCenterGetCashAdvances(payload) {
   const actor = rcActor_(payload);
-  const companies = actor.companyAccess.length ? actor.companyAccess : [actor.company];
+  const companies = rcAvailableCompanies_(actor);
   let advances = [];
   companies.forEach(company => {
     const ss = rcDb_(company);
@@ -245,7 +260,7 @@ function requestCenterSubmitLiquidation(payload) {
 
 function requestCenterGetAccountingRequests(payload) {
   const actor = rcActor_(payload, ["ADMIN","ACCOUNTING"]);
-  const companies = actor.companyAccess.length ? actor.companyAccess : [actor.company];
+  const companies = rcAvailableCompanies_(actor);
   let records = [];
   companies.forEach(company => {
     const ss = rcDb_(company);
