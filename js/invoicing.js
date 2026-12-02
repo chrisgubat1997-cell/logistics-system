@@ -158,7 +158,7 @@ async function fetchPendingInvoiceQueueFromDatabase() {
         const response = await fetch(INVOICE_API_URL, {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "getPendingInvoiceQueue", data: {} })
+            body: JSON.stringify({ action: "getPendingInvoiceQueue", data: invoiceRequestData({}) })
         });
         const raw = await response.text();
         const result = JSON.parse(raw);
