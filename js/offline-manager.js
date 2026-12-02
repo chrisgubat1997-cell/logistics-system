@@ -1,238 +1,27 @@
-/* LOGIS-TECH Offline Queue — v1
- * Initial offline write support: Sales Order records without attachments.
- * Local queue is scoped by environment + company. Server remains source of truth.
- */
-(function () {
-  "use strict";
-  const DB_NAME = "LOGIS_TECH_OFFLINE_QUEUE";
-  const DB_VERSION = 1;
-  const STORE = "jobs";
-  const API_URL = "https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec";
-  let dbPromise;
-  let syncing = false;
-
-  function account() {
-    try { return JSON.parse(localStorage.getItem("logitechUser") || "{}"); }
-    catch (e) { return {}; }
-  }
-  function identity() {
-    const a = account(), u = a.account || a.user || a;
-    return {
-      environment: String(a.databaseEnvironment || u.databaseEnvironment || "LIVE").toUpperCase(),
-      company: String(a.activeCompany || u.activeCompany || a.defaultCompany || u.defaultCompany || "UNASSIGNED").toUpperCase(),
-      token: String(a.sessionToken || a.session_token || a.token || u.sessionToken || u.session_token || "")
-    };
-  }
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE)) {
-          const store = db.createObjectStore(STORE, { keyPath: "id" });
-          store.createIndex("scope", "scope", { unique: false });
-          store.createIndex("status", "status", { unique: false });
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error("Unable to open offline queue."));
-    });
-    return dbPromise;
-  }
-  async function transact(mode, work) {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const store = tx.objectStore(STORE);
-      let result;
-      try { result = work(store); } catch (e) { reject(e); return; }
-      tx.oncomplete = () => resolve(result && result.result !== undefined ? result.result : result);
-      tx.onerror = () => reject(tx.error || new Error("Offline queue transaction failed."));
-      tx.onabort = () => reject(tx.error || new Error("Offline queue transaction aborted."));
-    });
-  }
-  async function allJobs() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, "readonly");
-      const req = tx.objectStore(STORE).getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => reject(req.error);
-    });
-  }
-  function scopeKey() {
-    const id = identity();
-    return id.environment + ":" + id.company;
-  }
-  async function enqueueSalesOrder(data) {
-    const id = identity();
-    if (!id.token) throw new Error("Your login session is unavailable. Please sign in again before saving offline.");
-    if (id.company === "UNASSIGNED") throw new Error("Active company is not selected.");
-    const soNumber = String(data && data.soNumber || "").trim();
-    if (!soNumber) throw new Error("Sales Order Number is required for offline saving.");
-    const scope = scopeKey();
-    const jobId = "SO:" + scope + ":" + soNumber;
-    const jobs = await allJobs();
-    const existing = jobs.find(j => j.id === jobId);
-    if (existing) throw new Error("This Sales Order Number is already in the offline queue (" + existing.status + ").");
-    const safePayload = Object.assign({}, data);
-    // Never persist the login/session token in the offline database.
-    delete safePayload.sessionToken;
-    const job = {
-      id: jobId, type: "CREATE_SALES_ORDER", action: "createSalesOrder",
-      scope: scope, environment: id.environment, company: id.company,
-      reference: soNumber, payload: safePayload,
-      status: "PENDING", attempts: 0,
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-      lastError: ""
-    };
-    await transact("readwrite", store => store.put(job));
-    renderStatus();
-    dispatch("logistech:offline-queued", { job: job });
-    return job;
-  }
-  function dispatch(name, detail) {
-    window.dispatchEvent(new CustomEvent(name, { detail: detail || {} }));
-  }
-  async function updateJob(job) {
-    job.updatedAt = new Date().toISOString();
-    await transact("readwrite", store => store.put(job));
-  }
-  async function processQueue() {
-    if (syncing || !navigator.onLine) return;
-    const id = identity();
-    if (!id.token) { renderStatus(); return; }
-    syncing = true;
-    dispatch("logistech:offline-sync-start", {});
-    try {
-      const jobs = (await allJobs()).filter(j => j.scope === scopeKey() && j.status === "PENDING");
-      for (const job of jobs) {
-        if (!navigator.onLine) break;
-        job.status = "SYNCING";
-        job.attempts = Number(job.attempts || 0) + 1;
-        job.lastError = "";
-        await updateJob(job);
-        renderStatus();
-        try {
-          const payload = Object.assign({}, job.payload, { sessionToken: id.token });
-          const response = await fetch(API_URL, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            cache: "no-store",
-            body: JSON.stringify({ action: job.action, data: payload })
-          });
-          const raw = await response.text();
-          let result;
-          try { result = JSON.parse(raw); } catch (e) { throw new Error("Invalid server response."); }
-          if (!response.ok || !result || result.success !== true) {
-            const message = result && (result.message || result.error) || ("HTTP " + response.status);
-            // Authentication and validation errors are not retried automatically.
-            job.status = "FAILED";
-            job.lastError = message;
-          } else {
-            job.status = "SYNCED";
-            job.syncedAt = new Date().toISOString();
-            job.serverResult = {
-              soNumber: result.soNumber || result.data && (result.data.soNumber || result.data.SO_NUMBER) || job.reference
-            };
-          }
-        } catch (error) {
-          job.status = navigator.onLine ? "PENDING" : "PENDING";
-          job.lastError = error.message || "Network error. Will retry when online.";
-          if (!navigator.onLine) { await updateJob(job); break; }
-        }
-        await updateJob(job);
-        dispatch("logistech:offline-job-updated", { job: job });
-        renderStatus();
-      }
-    } finally {
-      syncing = false;
-      renderStatus();
-      dispatch("logistech:offline-sync-complete", {});
-    }
-  }
-  async function retryFailed() {
-    const jobs = (await allJobs()).filter(j => j.scope === scopeKey() && j.status === "FAILED");
-    for (const job of jobs) { job.status = "PENDING"; job.lastError = ""; await updateJob(job); }
-    await processQueue();
-  }
-  async function getSummary() {
-    const jobs = (await allJobs()).filter(j => j.scope === scopeKey());
-    return {
-      pending: jobs.filter(j => j.status === "PENDING" || j.status === "SYNCING").length,
-      failed: jobs.filter(j => j.status === "FAILED").length,
-      synced: jobs.filter(j => j.status === "SYNCED").length,
-      jobs: jobs.sort((a,b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-    };
-  }
-  async function renderStatus() {
-    let el = document.getElementById("logistechOfflineStatus");
-    if (!el) {
-      el = document.createElement("button");
-      el.id = "logistechOfflineStatus";
-      el.type = "button";
-      el.className = "logistech-offline-status";
-      el.addEventListener("click", showPanel);
-      document.body.appendChild(el);
-    }
-    const online = navigator.onLine;
-    let summary = { pending: 0, failed: 0 };
-    try { summary = await getSummary(); } catch (e) {}
-    el.classList.toggle("is-offline", !online);
-    el.classList.toggle("has-pending", summary.pending > 0);
-    el.classList.toggle("has-failed", summary.failed > 0);
-    el.textContent = (online ? "● ONLINE" : "● OFFLINE") +
-      (summary.pending ? " · " + summary.pending + " PENDING" : "") +
-      (summary.failed ? " · " + summary.failed + " FAILED" : "");
-    el.title = "Click to view offline transactions and sync status";
-  }
-  async function showPanel() {
-    const summary = await getSummary();
-    let panel = document.getElementById("logistechOfflinePanel");
-    if (panel) panel.remove();
-    panel = document.createElement("section");
-    panel.id = "logistechOfflinePanel";
-    panel.className = "logistech-offline-panel";
-    const heading = document.createElement("div");
-    heading.className = "offline-panel-heading";
-    heading.innerHTML = '<strong>Offline Sync Center</strong><button type="button" aria-label="Close">×</button>';
-    heading.querySelector("button").onclick = () => panel.remove();
-    panel.appendChild(heading);
-    const counts = document.createElement("p");
-    counts.textContent = summary.pending + " pending · " + summary.failed + " failed · " + summary.synced + " synced";
-    panel.appendChild(counts);
-    const list = document.createElement("div");
-    list.className = "offline-job-list";
-    summary.jobs.slice(0, 30).forEach(job => {
-      const row = document.createElement("div");
-      row.className = "offline-job-row";
-      const name = document.createElement("strong"); name.textContent = job.reference;
-      const meta = document.createElement("span"); meta.textContent = job.type.replaceAll("_", " ") + " · " + job.status;
-      row.append(name, meta);
-      if (job.lastError) { const error = document.createElement("small"); error.textContent = job.lastError; row.appendChild(error); }
-      list.appendChild(row);
-    });
-    if (!summary.jobs.length) { list.textContent = "No offline transactions."; }
-    panel.appendChild(list);
-    const actions = document.createElement("div");
-    actions.className = "offline-panel-actions";
-    const sync = document.createElement("button"); sync.type = "button"; sync.textContent = "SYNC NOW"; sync.onclick = processQueue;
-    const retry = document.createElement("button"); retry.type = "button"; retry.textContent = "RETRY FAILED"; retry.onclick = retryFailed;
-    actions.append(sync, retry); panel.appendChild(actions);
-    document.body.appendChild(panel);
-  }
-  window.LogisTechOffline = {
-    enqueueSalesOrder: enqueueSalesOrder,
-    processQueue: processQueue,
-    retryFailed: retryFailed,
-    getSummary: getSummary,
-    renderStatus: renderStatus
-  };
-  window.addEventListener("online", () => { renderStatus(); setTimeout(processQueue, 1200); });
-  window.addEventListener("offline", renderStatus);
-  window.addEventListener("logistech:offline-queued", renderStatus);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderStatus(); if (navigator.onLine) processQueue(); } });
-  renderStatus();
-  if (navigator.onLine) setTimeout(processQueue, 2500);
+/* LOGIS-TECH Offline Sync Center v2 */
+(function(){
+"use strict";
+const DB="LOGIS_TECH_OFFLINE_QUEUE", STORE="jobs", VER=2;
+const API="https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec";
+const originalFetch=window.fetch.bind(window); let dbp=null,syncing=false;
+const QUEUEABLE=new Set(["createCustomer","createSalesOrder","createDeliveryReceipt","createInvoice","createPayment","requestCenterSubmitRfp","requestCenterSubmitReimbursement","requestCenterSubmitPaymentRequest","requestCenterSubmitLiquidation","saveRevolvingFundTransaction","createRevolvingFundReplenishment","sendMessagingMessage","createPrivateMessageThread","savePlantItemsProgress","savePlantItemProgress","updateJORegisterEntry","markDeliveryReceiptDelivered","helpFeedbackSubmit","saveFleetRecord"]);
+function account(){try{return JSON.parse(localStorage.getItem("logitechUser")||"{}")}catch(e){return {}}}
+function identity(){const r=account(),u=r.account||r.user||r.profile||r;return {environment:String(u.databaseEnvironment||r.databaseEnvironment||"LIVE").toUpperCase(),company:String(u.activeCompany||r.activeCompany||u.company||r.company||u.defaultCompany||r.defaultCompany||"").toUpperCase(),token:String(u.sessionToken||u.session_token||r.sessionToken||r.session_token||u.token||r.token||"")};}
+function scope(i){return i.environment+":"+i.company}
+function uid(){return crypto&&crypto.randomUUID?crypto.randomUUID():"offline-"+Date.now()+"-"+Math.random().toString(36).slice(2)}
+function openDB(){if(dbp)return dbp;dbp=new Promise((ok,no)=>{const q=indexedDB.open(DB,VER);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"id"});s.createIndex("scope","scope");s.createIndex("status","status")}};q.onsuccess=()=>ok(q.result);q.onerror=()=>{dbp=null;no(q.error)}});return dbp}
+async function put(j){const d=await openDB();return new Promise((ok,no)=>{const t=d.transaction(STORE,"readwrite");t.objectStore(STORE).put(j);t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+async function all(){const d=await openDB();return new Promise((ok,no)=>{const t=d.transaction(STORE,"readonly"),q=t.objectStore(STORE).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>no(q.error)})}
+function emit(n,detail){window.dispatchEvent(new CustomEvent(n,{detail:detail||{}}))}
+async function enqueue(action,raw){const i=identity();if(!i.token)throw Error("Sign in while online before using offline processing.");if(!i.company)throw Error("Select an active company first.");const p=Object.assign({},raw||{});delete p.sessionToken;delete p.session_token;const json=JSON.stringify(p);if(json.length>8*1024*1024)throw Error("Transaction exceeds the 8 MB offline storage limit. Remove large attachments or submit online.");const id=uid(),ref=String(p.soNumber||p.salesOrderNumber||p.customerName||p.referenceNo||p.requestNumber||p.paymentRequestNo||p.reimbursementNo||p.jobOrder||action);const j={id,clientRequestId:id,action,type:action,scope:scope(i),environment:i.environment,company:i.company,reference:ref,payload:p,status:"PENDING",attempts:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),lastError:""};await put(j);emit("logistech:offline-queued",{job:j});render();return j}
+async function enqueueSO(data){const i=identity(),n=String(data&&data.soNumber||"").trim();if(!n)throw Error("Sales Order Number is required.");const jobs=await all();if(jobs.some(j=>j.scope===scope(i)&&j.action==="createSalesOrder"&&j.reference===n&&j.status!=="SYNCED"))throw Error("This Sales Order is already queued.");return enqueue("createSalesOrder",data)}
+async function process(){if(syncing||!navigator.onLine)return;const i=identity();if(!i.token||!i.company){render();return}syncing=true;try{const jobs=(await all()).filter(j=>j.scope===scope(i)&&j.status==="PENDING").sort((a,b)=>a.createdAt.localeCompare(b.createdAt));for(const j of jobs){if(!navigator.onLine)break;j.status="SYNCING";j.attempts++;await put(j);render();try{const response=await originalFetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},cache:"no-store",body:JSON.stringify({action:j.action,data:Object.assign({},j.payload,{sessionToken:i.token,offlineClientRequestId:j.clientRequestId})})});let result;try{result=JSON.parse(await response.text())}catch(e){throw Error("Server response could not be confirmed. Verify the record before retrying.")}if(!response.ok||!result||result.success!==true){j.status="FAILED";j.lastError=result&&(result.message||result.error)||("HTTP "+response.status)}else{j.status="SYNCED";j.syncedAt=new Date().toISOString();j.lastError=""}}catch(e){j.status="REVIEW";j.lastError=e.message||"Upload result unknown. Verify before retrying."}j.updatedAt=new Date().toISOString();await put(j);emit("logistech:offline-job-updated",{job:j});render()}}finally{syncing=false;render();emit("logistech:offline-sync-complete",{})}}
+async function summary(){const i=identity(),jobs=(await all()).filter(j=>j.scope===scope(i));return {pending:jobs.filter(j=>["PENDING","SYNCING"].includes(j.status)).length,failed:jobs.filter(j=>j.status==="FAILED").length,review:jobs.filter(j=>j.status==="REVIEW").length,synced:jobs.filter(j=>j.status==="SYNCED").length,jobs:jobs.sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}}
+async function retryFailed(){const i=identity();for(const j of (await all()).filter(j=>j.scope===scope(i)&&j.status==="FAILED")){j.status="PENDING";j.lastError="";await put(j)}await process()}
+async function retryReview(id){const i=identity(),j=(await all()).find(x=>x.id===id&&x.scope===scope(i)&&x.status==="REVIEW");if(!j)return;if(!confirm("Previous upload outcome is uncertain. Verify first that this record is NOT already in LOGIS-TECH. Retry only if absent. Continue?"))return;j.status="PENDING";j.lastError="";await put(j);await process()}
+async function render(){let el=document.getElementById("logistechOfflineStatus");if(!el){el=document.createElement("button");el.id="logistechOfflineStatus";el.type="button";el.className="logistech-offline-status";el.onclick=showPanel;document.body.appendChild(el)}let s={pending:0,failed:0,review:0};try{s=await summary()}catch(e){}el.classList.toggle("is-offline",!navigator.onLine);el.classList.toggle("has-pending",s.pending>0);el.classList.toggle("has-failed",s.failed+s.review>0);el.textContent=(navigator.onLine?"● ONLINE":"● OFFLINE")+(s.pending?" · "+s.pending+" PENDING":"")+(s.failed?" · "+s.failed+" FAILED":"")+(s.review?" · "+s.review+" REVIEW":"")}
+async function showPanel(){const s=await summary();document.getElementById("logistechOfflinePanel")?.remove();const p=document.createElement("section");p.id="logistechOfflinePanel";p.className="logistech-offline-panel";const h=document.createElement("div");h.className="offline-panel-heading";const title=document.createElement("strong");title.textContent="Offline Sync Center";const close=document.createElement("button");close.textContent="×";close.onclick=()=>p.remove();h.append(title,close);p.append(h);const counts=document.createElement("p");counts.textContent=s.pending+" pending · "+s.failed+" failed · "+s.review+" review · "+s.synced+" synced";p.append(counts);const list=document.createElement("div");list.className="offline-job-list";s.jobs.slice(0,40).forEach(j=>{const row=document.createElement("div");row.className="offline-job-row";const n=document.createElement("strong");n.textContent=j.reference;const m=document.createElement("span");m.textContent=j.action+" · "+j.status+" · "+j.company+"/"+j.environment;row.append(n,m);if(j.lastError){const e=document.createElement("small");e.textContent=j.lastError;row.append(e)}if(j.status==="REVIEW"){const b=document.createElement("button");b.textContent="VERIFY THEN RETRY";b.onclick=()=>retryReview(j.id);row.append(b)}list.append(row)});if(!s.jobs.length)list.textContent="No offline transactions.";p.append(list);const a=document.createElement("div");a.className="offline-panel-actions";const b=document.createElement("button");b.textContent="SYNC NOW";b.onclick=process;const r=document.createElement("button");r.textContent="RETRY FAILED";r.onclick=retryFailed;a.append(b,r);p.append(a);document.body.append(p)}
+window.fetch=async function(input,init){const url=typeof input==="string"?input:(input&&input.url)||"",method=String(init&&init.method||input&&input.method||"GET").toUpperCase();if(!navigator.onLine&&!syncing&&method==="POST"&&url.includes("script.google.com/macros/s/")&&init&&typeof init.body==="string"){let b;try{b=JSON.parse(init.body)}catch(e){}if(b&&QUEUEABLE.has(b.action)){const j=await enqueue(b.action,b.data||b);return new Response(JSON.stringify({success:true,offlineQueued:true,pendingSync:true,message:b.action+" saved on this device. Pending upload; not yet an official company record.",offlineClientRequestId:j.id}),{status:200,headers:{"Content-Type":"application/json"}})}}return originalFetch(input,init)};
+window.LogisTechOffline={enqueue,enqueueSalesOrder:enqueueSO,processQueue:process,retryFailed,getSummary:summary,renderStatus:render};
+window.addEventListener("online",()=>{render();setTimeout(process,1500)});window.addEventListener("offline",render);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){render();if(navigator.onLine)process()}});render();if(navigator.onLine)setTimeout(process,2500);
 })();
