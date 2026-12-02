@@ -127,7 +127,7 @@ function seedDemoAdditionalData() {
     add("REVOLVING_FUND_GROUPS",groups);
     add("REVOLVING_FUND_TRANSACTIONS",Array.from({length:18},(_,i)=>({TRANSACTION_ID:id("RFTXN",i+1),
       REPLENISHMENT_NO:groups[Math.floor(i/6)].REPLENISHMENT_NO,TRANSACTION_DATE:ago(42-i*2),
-      TRANSACTION_TYPE:i%6===5?"REPLENISHMENT":"EXPENSE",PERSON:fullName,RELATED_CA_ID:i<10?(reqs[i]||{}).REQUEST_ID||"":"",
+      TRANSACTION_TYPE:i%6===5?"REPLENISHMENT":"Direct Expense",PERSON:fullName,RELATED_CA_ID:i<10?(reqs[i]||{}).REQUEST_ID||"":"",
       AMOUNT:i%6===5?20000:650+(i%4)*275,CATEGORY:["Fuel","Toll Fee","Meals","Supplies","Parking","Replenishment"][i%6],
       DETAILS:"DEMO REVOLVING FUND TRANSACTION",SO_REFERENCE:sos[i%sos.length].SO_NUMBER,DOCUMENT_NO:"RF-DOC-DEMO-"+String(i+1).padStart(3,"0"),
       STATUS:"POSTED",CREATED_AT:ago(42-i*2),CREATED_BY:actor,PURPOSE:"Logistics operating expense",
@@ -142,7 +142,7 @@ function seedDemoAdditionalData() {
     add("PRODUCTION_COMPLETION_BATCHES",progress.filter(p=>Number(p.COMPLETED_QTY)>0).slice(0,30).map((p,i)=>({
       BATCH_ID:id("PCB",i+1),SO_ITEM_ID:p.SO_ITEM_ID,SO_NUMBER:p.SO_NUMBER,ITEM_NUMBER:p.ITEM_NUMBER,ITEM_NAME:p.ITEM_NAME,
       COMPLETED_QTY:p.COMPLETED_QTY,COMPLETED_DATE:p.COMPLETED_DATE||ago(5),RDD_AT_COMPLETION:(sos.find(s=>s.SO_NUMBER===p.SO_NUMBER)||{}).REQUIRED_DELIVERY_DATE||"",
-      CLASSIFICATION:i%3===0?"AHEAD":i%3===1?"ON-TIME":"DELAYED",BATCH_TYPE:"PARTIAL",RECORDED_AT:now,RECORDED_BY:actor})));
+      CLASSIFICATION:i%3===0?"AHEAD":i%3===1?"ON_TIME":"DELAYED",BATCH_TYPE:"PARTIAL",RECORDED_AT:now,RECORDED_BY:actor})));
     add("INVOICE_SOURCE_REFERENCES",invoices.map((v,i)=>({SOURCE_REFERENCE_ID:id("INVSR",i+1),INVOICE_ID:v.INVOICE_ID,
       INVOICE_NO:v.INVOICE_NO,SOURCE_TYPE:"SALES_ORDER",SOURCE_ID:v.SO_ID,SOURCE_NUMBER:v.SO_NUMBER,CREATED_AT:now,CREATED_BY:actor})));
     add("INVOICE_DR_LINKS",invoices.filter(v=>v.DR_ID).map((v,i)=>({INVOICE_DR_LINK_ID:id("IDRL",i+1),INVOICE_ID:v.INVOICE_ID,
