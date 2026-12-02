@@ -2266,7 +2266,44 @@ async function saveSO() {
     );
 
 
-    /* CREATE SALES ORDER */
+    /* CREATE SALES ORDER
+       When offline, save the transaction locally. Attachments are not
+       accepted in offline mode because Drive upload requires connectivity. */
+
+    if (!navigator.onLine) {
+        if (soCreateFiles.length > 0) {
+            alert("You are offline. Please remove the selected PDF attachment(s) before saving this Sales Order offline. The attachments can be uploaded after reconnecting.");
+            if (saveButton) {
+                saveButton.disabled = false;
+                saveButton.textContent = "SAVE SALES ORDER";
+            }
+            isSavingSO = false;
+            return;
+        }
+
+        try {
+            if (!window.LogisTechOffline || typeof window.LogisTechOffline.enqueueSalesOrder !== "function") {
+                throw new Error("Offline queue is not ready. Please refresh the system while connected to the internet.");
+            }
+            await window.LogisTechOffline.enqueueSalesOrder(data);
+            alert("Sales Order " + soNumber + " was saved on this device and added to the Pending Sync queue. It will upload when internet connection returns and you are signed in.");
+            clearCreateSOForm();
+            isSavingSO = false;
+            if (saveButton) {
+                saveButton.disabled = false;
+                saveButton.textContent = "SAVE SALES ORDER";
+            }
+            return;
+        } catch (offlineError) {
+            alert("Unable to save this Sales Order offline: " + offlineError.message);
+            isSavingSO = false;
+            if (saveButton) {
+                saveButton.disabled = false;
+                saveButton.textContent = "SAVE SALES ORDER";
+            }
+            return;
+        }
+    }
 
     const result =
         await createSOAPI(
