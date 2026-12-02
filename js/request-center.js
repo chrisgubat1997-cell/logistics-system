@@ -71,7 +71,7 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
   if(!grid||!api||grid.dataset.separateTypesReady==="1")return;
   grid.dataset.separateTypesReady="1";
   const oldPaymentCard=grid.querySelector('[data-request-open="paymentRequest"]');
-  if(oldPaymentCard)oldPaymentCard.hidden=true;
+  if(oldPaymentCard){oldPaymentCard.hidden=true;oldPaymentCard.style.display="none";}
   const legacyType=document.getElementById("rfpType");
   if(legacyType)[...legacyType.options].forEach(o=>{if(/Reimbursement|Cash Advance|Revolving Fund|CA Liquidation/i.test(o.text))o.remove();});
   const departments=["Finance","Sales","Marketing","HR","IT","Tender Management","Project Management","Inventory Management","Procurement","Logistics","Aftersales","Production"];
