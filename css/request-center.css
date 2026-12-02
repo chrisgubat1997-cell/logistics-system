@@ -207,3 +207,22 @@ html[data-theme="dark"] .acct-selected-account{background:#111d2d;border-color:#
 
 /* Separate request type forms and account modal */
 .acct-account-modal-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(8,20,35,.58);backdrop-filter:blur(3px)}.acct-account-modal{width:min(1050px,96vw);max-height:88vh;overflow:auto;border:1px solid #dce5ee;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.25)}.acct-account-modal-heading{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:17px 20px;background:#f7faff;border-bottom:1px solid #e1e8ef}.acct-account-modal-heading strong,.acct-account-modal-heading small{display:block}.acct-account-modal-heading strong{font-size:17px;color:#173b60}.acct-account-modal-heading small{margin-top:3px;color:#718096;font-size:10px}.acct-account-modal-heading button{width:34px;height:34px;border:1px solid #d5e0ea;border-radius:9px;background:#fff;font-size:22px;cursor:pointer}.acct-account-modal-body{padding:16px 20px}.acct-account-modal-body .acct-account-table{min-width:780px}.acct-account-modal-body{overflow-x:auto}html[data-theme="dark"] .acct-account-modal{background:#111d2d;border-color:#40516b}html[data-theme="dark"] .acct-account-modal-heading{background:#172438;border-color:#40516b}html[data-theme="dark"] .acct-account-modal-heading strong{color:#e4ebf5}@media(max-width:650px){.acct-account-modal-backdrop{padding:8px}.acct-account-modal{width:100%;max-height:94vh}.acct-account-modal-body{padding:12px}}
+
+
+/* Request Center personal workspace: compact table layout and filters. */
+.request-table-host{display:block!important;width:100%;min-width:0}
+.request-table-toolbar{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:10px 0}
+.request-table-toolbar select{min-height:34px;max-width:190px;padding:7px 10px;border:1px solid #d5dee8;border-radius:8px;background:#fff;color:#34465d;font-size:11px}
+.request-table-scroll{width:100%;overflow-x:auto;border:1px solid #e3eaf1;border-radius:10px;background:#fff}
+.request-personal-table{width:100%;min-width:650px;border-collapse:collapse;table-layout:auto}
+.request-personal-table th{padding:10px 12px;background:#f3f7fb;color:#64758a;text-align:left;font-size:10px;font-weight:800;white-space:nowrap}
+.request-personal-table td{padding:11px 12px;border-top:1px solid #edf1f5;color:#43566b;font-size:11px;vertical-align:middle}
+.request-personal-table td:nth-child(1){font-weight:750;color:#173b60;white-space:nowrap}
+.request-personal-table td:nth-child(4){font-variant-numeric:tabular-nums;white-space:nowrap}
+.request-table-empty{text-align:center!important;padding:24px!important;color:#8290a2!important}
+.request-table-host+.lt-table-pagination{margin-top:0}
+html[data-theme="dark"] .request-table-scroll{background:#172438;border-color:#40516b}
+html[data-theme="dark"] .request-personal-table th{background:#24364d;color:#c4d0df}
+html[data-theme="dark"] .request-personal-table td{border-color:#35465d;color:#d5deea}
+html[data-theme="dark"] .request-table-toolbar select{background:#172438;border-color:#40516b;color:#e4ebf5}
+@media(max-width:700px){.request-table-toolbar{justify-content:stretch}.request-table-toolbar select{flex:1;max-width:none}}
