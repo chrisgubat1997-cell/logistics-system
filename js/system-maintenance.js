@@ -91,7 +91,7 @@
         .env-modal-warning{display:flex;gap:11px;padding:13px 14px;border:1px solid #f1dfb7;border-radius:12px;background:#fffaf0;color:#76551a;font-size:12px;line-height:1.55}
         .env-modal-warning strong{display:block;margin-bottom:2px;color:#69480d;font-size:12px}
         .env-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
-        .env-modal-btn{min-height:42px;padding:0 18px;border:1px solid #dbe2ea;border-radius:10px;background:#fff;color:#435166;font:700 12px inherit;cursor:pointer;transition:.18s ease}
+        .env-modal-btn{min-height:42px;padding:0 18px;border:1px solid #dbe2ea;border-radius:10px;background:#fff;color:#435166;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:.18s ease}
         .env-modal-btn:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(15,40,70,.1)}
         .env-modal-btn.primary{border-color:#0b3768;background:#0b3768;color:#fff}
         .env-modal-btn.primary.demo{border-color:#b3d52e;background:#b3d52e;color:#17304b}
