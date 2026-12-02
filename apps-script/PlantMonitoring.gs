@@ -93,12 +93,17 @@ function getPlantMonitoringData(payload) {
         if(!id) continue;
         const ordered=Math.max(0,Number(row[qtyIdx]||0));
         const p=progressById[id]||{completedQty:0,ongoingQty:0,onHoldQty:0,remarks:"",updatedAt:"",updatedBy:"",completedDate:""};
-        const completed=Math.max(0,Number(p.completedQty)||0), ongoing=Math.max(0,Number(p.ongoingQty)||0), hold=Math.max(0,Number(p.onHoldQty)||0);
-        const pending=Math.max(0,ordered-completed-ongoing-hold);
-        let status="PENDING";
+        const completed=Math.min(ordered,Math.max(0,Number(p.completedQty)||0));
+        const hold=Math.min(Math.max(0,ordered-completed),Math.max(0,Number(p.onHoldQty)||0));
+        // Posted to Production means the item has been received by Production.
+        // Therefore every remaining, non-completed and non-held unit is ONGOING,
+        // even before the first completed-quantity update is recorded.
+        const ongoing=Math.max(0,ordered-completed-hold);
+        const pending=0;
+        let status="ONGOING";
         if(completed>=ordered && ordered>0) status="COMPLETED";
+        else if(hold>0 && ongoing<=0) status="ON HOLD";
         else if(hold>0) status="ON HOLD";
-        else if(completed>0 || ongoing>0) status="ONGOING";
         postedOrders[so].items.push({
           soItemId:id,soNumber:so,jobOrder:postedOrders[so].jobOrder,
           itemNumber:itemNoIdx>=0?String(row[itemNoIdx]||""):"",
