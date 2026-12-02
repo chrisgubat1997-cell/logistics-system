@@ -94,13 +94,17 @@ function repairDemoData() {
       String(r.TRANSACTION_ID || "").indexOf("RFTXN-DEMO2-") === 0 &&
       String(r.TRANSACTION_TYPE || "").trim().toUpperCase() === "EXPENSE"
     );
+    const rfDirectExpenses = rfRows.filter(r =>
+      String(r.TRANSACTION_ID || "").indexOf("RFTXN-DEMO2-") === 0 &&
+      String(r.TRANSACTION_TYPE || "").trim().toUpperCase() === "DIRECT EXPENSE"
+    );
     const rfReplenishments = rfRows.filter(r =>
       String(r.TRANSACTION_ID || "").indexOf("RFTXN-DEMO2-") === 0 &&
       String(r.TRANSACTION_TYPE || "").trim().toUpperCase() === "REPLENISHMENT"
     );
-    if (rfExpenses.length !== 15 || rfReplenishments.length !== 3) {
-      throw new Error("Safety check failed: expected 15 seeded RF EXPENSE rows and 3 seeded REPLENISHMENT rows; found " +
-        rfExpenses.length + " and " + rfReplenishments.length + ". No RF rows were changed.");
+    if (rfExpenses.length + rfDirectExpenses.length !== 15 || rfReplenishments.length !== 3) {
+      throw new Error("Safety check failed: expected 15 seeded RF expense rows (EXPENSE or already repaired DIRECT EXPENSE) and 3 replenishment rows; found " +
+        rfExpenses.length + " EXPENSE, " + rfDirectExpenses.length + " DIRECT EXPENSE, and " + rfReplenishments.length + " REPLENISHMENT. No RF rows were changed.");
     }
 
     const creditSheet = ss.getSheetByName("CUSTOMER_CREDITS");
@@ -116,9 +120,9 @@ function repairDemoData() {
       String(r.TXN_TYPE || "").trim().toUpperCase() === "CREDIT_ADDED" &&
       String(r.REMARKS || "").trim() === "DEMO OPENING CUSTOMER CREDIT"
     );
-    if (credits.length !== 8 || oldOpeningTxns.length !== 6) {
-      throw new Error("Safety check failed: expected 8 seeded credit accounts and 6 opening-credit ledger rows; found " +
-        credits.length + " and " + oldOpeningTxns.length + ". No credit rows were changed.");
+    if (credits.length !== 8 || oldOpeningTxns.length > 6) {
+      throw new Error("Safety check failed: expected 8 seeded credit accounts and no more than 6 remaining synthetic opening-credit rows; found " +
+        credits.length + " accounts and " + oldOpeningTxns.length + " opening rows. No credit rows were changed.");
     }
 
     const customers = read("CUSTOMERS");
@@ -245,6 +249,7 @@ function repairDemoData() {
       environment: "DEMO",
       database: "DEMO GEMCOR",
       revolvingFundExpenseRowsFixed: rfExpenses.length,
+      revolvingFundExpenseRowsReady: rfExpenses.length + rfDirectExpenses.length,
       preservedReplenishmentRows: rfReplenishments.length,
       productionSalesOrdersMarkedPosted: productionPostedRows.length,
       productionCompletionLabelsNormalized: normalizedCompletionRows.length,
