@@ -1,7 +1,7 @@
 /* =========================================================
    LOGIS-TECH SYSTEM
    REQUEST CENTER DATABASE INITIALIZATION
-   Creates Request Center sheets in both company databases.
+   Creates Request Center sheets in the company databases for the active LIVE or DEMO environment.
    Safe to run more than once: existing data is never cleared.
 ========================================================= */
 
@@ -116,20 +116,24 @@ const REQUEST_CENTER_HEADERS_ = {
 
 /**
  * Run manually from the Apps Script editor as the database owner.
- * Creates missing tabs and headers in GREENMETAL and GREENLIGHT.
+ * Creates missing tabs and headers in the currently active database environment. Run once in LIVE and once in DEMO.
  * Existing populated tabs are validated, never overwritten.
  */
 function setupRequestCenterDatabase() {
-  const databases = [
-    {
-      company: "GREENMETAL",
-      id: CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID
-    },
-    {
-      company: "GREENLIGHT",
-      id: CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
+  const environment = typeof getDatabaseEnvironment_ === "function"
+    ? String(getDatabaseEnvironment_()).toUpperCase()
+    : "LIVE";
+  const databases = [];
+  ["GREENMETAL", "GREENLIGHT"].forEach(function(company) {
+    try {
+      const id = getOperationalDatabaseId_(company);
+      if (id) databases.push({ company: company, id: id });
+    } catch (error) {
+      // GREENLIGHT is intentionally unavailable in the current DEMO setup.
+      if (!(environment === "DEMO" && company === "GREENLIGHT")) throw error;
     }
-  ];
+  });
+  if (!databases.length) throw new Error("No Request Center database is configured for " + environment + ".");
 
   const results = [];
 
@@ -248,7 +252,7 @@ function setupRequestCenterDatabase() {
   Logger.log(JSON.stringify(results, null, 2));
   return {
     success: true,
-    message: "Request Center database sheets are ready, including REQUEST_ATTACHMENTS.",
+    message: "Request Center database sheets are ready for " + environment + ", including Reimbursement and Request for Payment.",
     results: results
   };
 }
