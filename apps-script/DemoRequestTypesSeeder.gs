@@ -60,16 +60,20 @@ function seedDemoReimbursementAndPaymentRequests() {
     { days: 1, payee: "Delta Project Contractors", tin: "000-789-012-000", nature: "Subcontractor", invoice: "DPC-PB-2026-19", amount: 41800, urgency: "Regular", purpose: "Progress billing for completed subcontracted work.", status: "PAID", approved: 41800, paymentDays: 0, paymentRef: "DEMO-PAY-2026-0068" }
   ];
 
+  const reimbursementExisting = reimbursementSheet.getDataRange().getDisplayValues().slice(1).some(row => row.join(" ").includes("DEMO SAMPLE V1:"));
+  const paymentExisting = paymentSheet.getDataRange().getDisplayValues().slice(1).some(row => row.join(" ").includes("DEMO SAMPLE V1:"));
+  if (reimbursementExisting || paymentExisting) throw new Error("DEMO sample rows already exist (or a prior run was partial). Inspect both new sheets before attempting another seed.");
+
   const appendByHeaders = (sheet, record) => {
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(v => String(v || "").trim());
     sheet.appendRow(headers.map(h => record[h] !== undefined ? record[h] : ""));
   };
 
+  const rmbNumbers = reimbursementSamples.map(() => nextReimbursementNumber_("GREENMETAL", now));
+  const rfpNumbers = paymentSamples.map(() => nextPaymentRequestNumber_("GREENMETAL", now));
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const rmbNumbers = reimbursementSamples.map(() => nextReimbursementNumber_("GREENMETAL", now));
-    const rfpNumbers = paymentSamples.map(() => nextPaymentRequestNumber_("GREENMETAL", now));
     reimbursementSamples.forEach((x, i) => {
       const date = ago(x.days);
       appendByHeaders(reimbursementSheet, {
@@ -78,7 +82,7 @@ function seedDemoReimbursementAndPaymentRequests() {
         REQUESTOR_EMAIL: email, COMPANY: "GREENMETAL", DEPARTMENT: "Logistics",
         EXPENSE_DATE: date, EXPENSE_CATEGORY: x.category, PAYEE_CLAIMANT: x.payee,
         AMOUNT: x.amount, PROJECT_CLASS: "DEMO OPERATIONS", SO_NUMBER: "",
-        DETAILS_PURPOSE: x.purpose, APPROVING_HEAD: "DEMO Department Head",
+        DETAILS_PURPOSE: "DEMO SAMPLE V1: " + x.purpose, APPROVING_HEAD: "DEMO Department Head",
         STATUS: x.status, APPROVED_AMOUNT: x.approved || "",
         APPROVED_DATE: x.approved ? date : "", PAYMENT_DATE: x.paymentDays !== undefined ? ago(x.paymentDays) : "",
         DEPOSIT_REFERENCE: x.paymentRef || "", CREATED_AT: date, UPDATED_AT: now
@@ -94,7 +98,7 @@ function seedDemoReimbursementAndPaymentRequests() {
         INVOICE_BILLING_NO: x.invoice, PO_CONTRACT_REFERENCE: "",
         AMOUNT: x.amount, DATE_NEEDED: ago(Math.max(0, x.days - 1)),
         URGENCY: x.urgency, PROJECT_CLASS: "DEMO OPERATIONS", SO_NUMBER: "",
-        CLIENT_NAME: "", DETAILS_PURPOSE: x.purpose, APPROVING_HEAD: "DEMO Department Head",
+        CLIENT_NAME: "", DETAILS_PURPOSE: "DEMO SAMPLE V1: " + x.purpose, APPROVING_HEAD: "DEMO Department Head",
         STATUS: x.status, APPROVED_AMOUNT: x.approved || "",
         APPROVED_DATE: x.approved ? date : "", PAYMENT_DATE: x.paymentDays !== undefined ? ago(x.paymentDays) : "",
         PAYMENT_REFERENCE: x.paymentRef || "", CREATED_AT: date, UPDATED_AT: now
