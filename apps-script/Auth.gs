@@ -203,9 +203,7 @@ function createAccount(payload) {
   ======================================================= */
 
   const spreadsheet =
-    SpreadsheetApp.openById(
-      AUTH_SPREADSHEET_ID
-    );
+    SpreadsheetApp.openById(getUsersSpreadsheetId_());
 
 
   const sheet =
@@ -481,6 +479,9 @@ function createAccount(payload) {
       activeCompany:
         defaultCompany,
 
+      databaseEnvironment:
+        getDatabaseEnvironment_(),
+
       allowedCompanies:
         companyAccess === "BOTH" ? ["GREENMETAL", "GREENLIGHT"] : [companyAccess]
 
@@ -630,9 +631,7 @@ function loginUser(payload) {
   ======================================================= */
 
   const spreadsheet =
-    SpreadsheetApp.openById(
-      AUTH_SPREADSHEET_ID
-    );
+    SpreadsheetApp.openById(getUsersSpreadsheetId_());
 
 
   const sheet =
@@ -916,7 +915,8 @@ function loginUser(payload) {
       username: savedUsername,
       companyAccess: companyAccess,
       defaultCompany: defaultCompany,
-      activeCompany: defaultCompany
+      activeCompany: defaultCompany,
+      environmentVersion: getDatabaseEnvironmentVersion_()
     }),
     21600
   );
