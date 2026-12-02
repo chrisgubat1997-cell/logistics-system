@@ -140,14 +140,15 @@ function saveFleetRecord(payload) {
     sheetName = "DELIVERIES";
     idColumn = "DELIVERY_ID";
     const so = record.soNumber ? findRecord(CONFIG.SHEETS.SALES_ORDERS, "SO_NUMBER", String(record.soNumber).trim()) : null;
+    if (!so) throw new Error("Select a valid Sales Order before saving a Delivery monitoring record.");
     values = {
       DELIVERY_ID: record.id || fleetMakeId_("DEL"),
       DELIVERY_NUMBER: record.deliveryNo || "",
-      SO_ID: record.soId || (so && so.SO_ID) || "",
-      SO_NUMBER: record.soNumber || "",
-      CUSTOMER_ID: record.customerId || (so && so.CUSTOMER_ID) || "",
-      CLIENT_NAME: record.client || (so && so.CLIENT_NAME) || "",
-      PROJECT: record.project || (so && so.PROJECT) || "",
+      SO_ID: so.SO_ID || record.soId || "",
+      SO_NUMBER: so.SO_NUMBER || record.soNumber || "",
+      CUSTOMER_ID: so.CUSTOMER_ID || record.customerId || "",
+      CLIENT_NAME: so.CLIENT_NAME || record.client || "",
+      PROJECT: so.PROJECT || record.project || "",
       VEHICLE_ID: vehicleId,
       VEHICLE_CODE: vehicleCode,
       TRIP_ID: record.tripId || "",
@@ -169,15 +170,21 @@ function saveFleetRecord(payload) {
   } else if (type === "dr") {
     sheetName = CONFIG.SHEETS.DR_MONITORING;
     idColumn = "DR_MONITORING_ID";
-    const so = record.soNumber ? findRecord(CONFIG.SHEETS.SALES_ORDERS, "SO_NUMBER", String(record.soNumber).trim()) : null;
+    const dr = record.drNumber ? findRecord(CONFIG.SHEETS.DELIVERY_RECEIPTS, "DR_NUMBER", String(record.drNumber).trim()) : null;
+    if (!dr) throw new Error("Select a valid Delivery Receipt number before saving DR Monitoring.");
+    const linkedSoNumber = String(dr.SO_NUMBER || record.soNumber || "").trim();
+    if (record.soNumber && linkedSoNumber !== String(record.soNumber).trim()) {
+      throw new Error("The selected DR does not belong to the entered Sales Order.");
+    }
+    const so = linkedSoNumber ? findRecord(CONFIG.SHEETS.SALES_ORDERS, "SO_NUMBER", linkedSoNumber) : null;
     values = {
       DR_MONITORING_ID: record.id || fleetMakeId_("DRM"),
-      DR_ID: record.drId || "",
-      DR_NUMBER: record.drNumber || record.deliveryNo || "",
-      SO_ID: record.soId || (so && so.SO_ID) || "",
-      SO_NUMBER: record.soNumber || "",
-      CLIENT_NAME: record.client || (so && so.CLIENT_NAME) || "",
-      PROJECT: record.project || (so && so.PROJECT) || "",
+      DR_ID: dr.DR_ID || record.drId || "",
+      DR_NUMBER: dr.DR_NUMBER || record.drNumber || "",
+      SO_ID: dr.SO_ID || (so && so.SO_ID) || record.soId || "",
+      SO_NUMBER: linkedSoNumber,
+      CLIENT_NAME: dr.CLIENT_NAME || (so && so.CLIENT_NAME) || record.client || "",
+      PROJECT: dr.PROJECT || (so && so.PROJECT) || record.project || "",
       VEHICLE_ID: vehicleId,
       VEHICLE_CODE: vehicleCode,
       TRIP_ID: record.tripId || "",
