@@ -25,6 +25,22 @@
     </section>
 
 
+    <section class="settings-card system-control-card" id="databaseEnvironmentControl" style="display:none">
+      <div class="card-header">
+        <div class="card-icon maintenance-icon" aria-hidden="true">⇄</div>
+        <div><h2>Database Environment</h2><p>Switch the entire system between production LIVE data and isolated DEMO data. This affects all users.</p></div>
+      </div>
+      <div class="system-control-panel">
+        <div class="system-control-status"><span class="system-control-dot" id="databaseEnvironmentDot"></span><div><strong id="databaseEnvironmentText">Checking environment…</strong><small id="databaseEnvironmentDetail">Global server setting</small></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="action-btn secondary" id="switchToLiveBtn">Switch to LIVE</button>
+          <button type="button" class="action-btn" id="switchToDemoBtn">Switch to DEMO</button>
+        </div>
+      </div>
+      <p class="system-control-note">Changing the environment invalidates every active session. All users must log in again. DEMO currently supports GEMCOR only; Greenlight is disabled until its DEMO database is configured.</p>
+      <div class="system-control-feedback" id="databaseEnvironmentFeedback" role="status" aria-live="polite"></div>
+    </section>
+
     <section class="settings-card system-monitor-card" id="systemMonitorPanel" data-admin-only="true" style="display:none">
       <div class="card-header system-monitor-head">
         <div class="header-left">
