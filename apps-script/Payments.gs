@@ -41,6 +41,7 @@ function getPayment(payload) {
 
 function createPayment(payload) {
   payload = payload || {};
+  authorizeRole_(payload, ["ADMIN", "PAYMENT"]);
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
