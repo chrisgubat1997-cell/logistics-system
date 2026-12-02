@@ -75,7 +75,7 @@ function repairDemoData() {
       String(r.SO_NUMBER || "").indexOf("SO-DEMO-") === 0 &&
       ["TRUE", "YES", "1"].includes(String(r.POSTED_TO_PRODUCTION || "").trim().toUpperCase())
     );
-    productionPostedRows.forEach(r => soSheet.getRange(r.__rowIndex, soMap.POSTED_TO_PRODUCTION).setValue("POSTED"));
+    // Writes are deferred until all safety checks below have passed.
 
     // Normalize the Phase 2 ON-TIME label to the canonical ON_TIME value.
     const completionSheet = ss.getSheetByName("PRODUCTION_COMPLETION_BATCHES");
@@ -85,7 +85,7 @@ function repairDemoData() {
       String(r.BATCH_ID || "").indexOf("PCB-DEMO2-") === 0 &&
       ["ON-TIME", "ONTIME"].includes(String(r.CLASSIFICATION || "").trim().toUpperCase())
     );
-    normalizedCompletionRows.forEach(r => completionSheet.getRange(r.__rowIndex, completionMap.CLASSIFICATION).setValue("ON_TIME"));
+    // Writes are deferred until all safety checks below have passed.
 
     const rfSheet = ss.getSheetByName("REVOLVING_FUND_TRANSACTIONS");
     const rfRows = read("REVOLVING_FUND_TRANSACTIONS");
@@ -158,6 +158,10 @@ function repairDemoData() {
         throw new Error("Unable to calculate DEMO Sales Order balance for " + target.so.SO_NUMBER);
       }
     });
+
+    // Apply safe DEMO-only schema/value repairs after all preflight checks pass.
+    productionPostedRows.forEach(r => soSheet.getRange(r.__rowIndex, soMap.POSTED_TO_PRODUCTION).setValue("POSTED"));
+    normalizedCompletionRows.forEach(r => completionSheet.getRange(r.__rowIndex, completionMap.CLASSIFICATION).setValue("ON_TIME"));
 
     // First fix the seeded RF expense type. The 3 replenishment marker rows are preserved.
     rfExpenses.forEach(r => rfSheet.getRange(r.__rowIndex, rfMap.TRANSACTION_TYPE).setValue("Direct Expense"));
