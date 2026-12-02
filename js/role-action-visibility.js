@@ -14,7 +14,7 @@
         jo: ["ADMIN", "PRODUCTION"],
         delivery: ["ADMIN", "LOGISTICS"],
         invoice: ["ADMIN", "FINANCE", "PAYMENT"],
-        payment: ["ADMIN", "FINANCE", "PAYMENT"]
+        payment: ["ADMIN", "PAYMENT"]
     };
 
     const ROLE_MENU_ACCESS = {
