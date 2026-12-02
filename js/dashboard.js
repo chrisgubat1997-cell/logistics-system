@@ -2167,6 +2167,9 @@
                         record,
                         [
                             "dateTransfer",
+                            "DATE_TRANSFER",
+                            "date_transfer",
+                            "DATE_OF_TRANSFER",
                             "transferDate",
                             "dateTransferred"
                         ]
@@ -2180,8 +2183,12 @@
                         record,
                         [
                             "dateDelivered",
+                            "DATE_DELIVERED",
+                            "date_delivered",
                             "deliveredDate",
-                            "actualDate"
+                            "actualDate",
+                            "ACTUAL_DATE",
+                            "actual_date"
                         ]
                     )
                 );
@@ -2269,12 +2276,17 @@
             [
                 "dateDelivered",
                 "DATE_DELIVERED",
+                "date_delivered",
                 "deliveredDate",
                 "actualDate",
+                "ACTUAL_DATE",
+                "actual_date",
                 "date",
                 "DATE",
                 "deliveryDate",
-                "createdDate"
+                "createdDate",
+                "DATE_TRANSFER",
+                "DATE_OF_TRANSFER"
             ]
         );
 
