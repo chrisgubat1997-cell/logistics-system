@@ -82,7 +82,7 @@ function seedDemoData() {
         PO_NUMBER:"PO-DEMO-"+String(i+1).padStart(4,"0"),TERMS:"30 DAYS",SALES_ENGINEER:["Engr. Santos","Engr. Reyes","Engr. Cruz"][i%3],
         JOB_ORDER:joNo,SUBTOTAL:subtotal,DISCOUNT:0,VATABLE:subtotal,VAT_RATE:0.12,VAT_AMOUNT:vat,GRAND_TOTAL:total,STATUS:soStatus,
         CREATED_BY:actor,CREATED_AT:created,UPDATED_AT:now,REQUIRED_DELIVERY_DATE:rdd,RDD_ORIGINAL_DATE:rdd,
-        POSTED_TO_PRODUCTION:true,PRODUCTION_POSTED_AT:created,PRODUCTION_POSTED_BY:actor});
+        POSTED_TO_PRODUCTION:"POSTED",PRODUCTION_POSTED_AT:created,PRODUCTION_POSTED_BY:actor});
       [[p1,q1,a1,1],[p2,q2,a2,2]].forEach(function(x,j){
         const itemId=makeId("SOITEM",i*2+j+1);
         soItems.push({SO_ITEM_ID:itemId,SO_ID:soId,SO_NUMBER:soNo,ITEM_NUMBER:String(j+1),ITEM_NAME:x[0].name,DESCRIPTION:x[0].desc,QTY:x[1],UNIT:x[0].unit,UNIT_PRICE:x[0].price,AMOUNT:x[2],TOTAL:x[2],CREATED_AT:created});
