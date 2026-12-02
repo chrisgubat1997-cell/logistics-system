@@ -467,6 +467,12 @@ case "createPayment":
     case "requestCenterSubmitRfp":
       return requestCenterSubmitRfp(payload);
 
+    case "requestCenterSubmitReimbursement":
+      return requestCenterSubmitReimbursement(payload);
+
+    case "requestCenterSubmitPaymentRequest":
+      return requestCenterSubmitPaymentRequest(payload);
+
     case "requestCenterGetMyRequests":
       return requestCenterGetMyRequests(payload);
 
