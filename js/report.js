@@ -73,8 +73,18 @@ function initializeReport() {
 ========================================================= */
 
 const REPORT_API_URL = "https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec";
+function getReportSessionToken() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+        const account = saved.account || saved.user || saved.profile || saved;
+        return String(saved.sessionToken || saved.session_token || saved.token ||
+            account.sessionToken || account.session_token || account.token || "").trim();
+    } catch (error) {
+        return "";
+    }
+}
 async function reportApi(action) {
-    const response = await fetch(REPORT_API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:action,data:{}})});
+    const response = await fetch(REPORT_API_URL, {method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:action,data:{sessionToken:getReportSessionToken()}})});
     if (!response.ok) throw new Error(action + " failed: HTTP " + response.status);
     const result = await response.json();
     if (result && result.success === false) throw new Error(result.message || action + " failed");
