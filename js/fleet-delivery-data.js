@@ -198,7 +198,31 @@ async function loadFleetDeliveryData() {
                 updatedAt: r.UPDATED_AT || ""
             };
         }),
-        deliveries: [],
+        deliveries: (Array.isArray(result.deliveries) ? result.deliveries : []).map(function(r) {
+            return {
+                id: r.DELIVERY_ID || "",
+                type: "delivery",
+                deliveryNo: r.DELIVERY_NUMBER || "",
+                soId: r.SO_ID || "",
+                soNumber: r.SO_NUMBER || "",
+                customerId: r.CUSTOMER_ID || "",
+                client: r.CLIENT_NAME || "",
+                project: r.PROJECT || "",
+                vehicle: r.VEHICLE_CODE || "",
+                tripId: r.TRIP_ID || "",
+                date: fdeDateForInput(r.DATE_TRANSFER),
+                dateTransfer: fdeDateForInput(r.DATE_TRANSFER),
+                committedDate: fdeDateForInput(r.COMMITTED_DATE),
+                actualDate: fdeDateForInput(r.ACTUAL_DATE),
+                leadTime: Number(r.LEAD_TIME || 0),
+                deliveryStatus: r.DELIVERY_STATUS || "",
+                delaySource: r.DELAY_SOURCE || "",
+                delayReason: r.DELAY_REASON || "",
+                remarks: r.REMARKS || "",
+                createdAt: r.CREATED_AT || "",
+                updatedAt: r.UPDATED_AT || ""
+            };
+        }),
         dr: monitoring.map(function(r) {
             return {
                 id: r.DR_MONITORING_ID || "",
@@ -1869,17 +1893,21 @@ function getAllFleetRecords() {
 
     fdeData.maintenance.forEach(
         function(record) {
-
-            records.push({
-                ...record,
-                recordType:
-                    "maintenance"
-            });
-
+            records.push({ ...record, recordType: "maintenance" });
         }
     );
 
+    fdeData.deliveries.forEach(
+        function(record) {
+            records.push({ ...record, recordType: "delivery" });
+        }
+    );
 
+    fdeData.dr.forEach(
+        function(record) {
+            records.push({ ...record, recordType: "dr" });
+        }
+    );
 
     return records;
 
