@@ -145,7 +145,7 @@ async function loadAllReportData() {
         { name: "Payments", key: "payments", action: "getPayments", aliases: ["payments", "records"] },
         { name: "Invoices", key: "invoices", action: "getInvoices", aliases: ["invoices", "records"] },
         { name: "Delivery Receipts", key: "deliveryReceipts", action: "getDeliveryReceipts", aliases: ["deliveryReceipts", "deliveries", "records", "drs"] },
-        { name: "Fleet", key: "fleet", action: "getFleetAnalyticsData", aliases: ["fleet", "records"] }
+        { name: "Fleet", key: "fleet", action: "getFleetAnalyticsData", aliases: ["vehicles", "fleet", "records"] }
     ];
 
     const results = await Promise.allSettled(
