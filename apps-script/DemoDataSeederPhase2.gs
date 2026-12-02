@@ -20,6 +20,7 @@ function seedDemoAdditionalData() {
       "MESSAGES_THREADS","MESSAGES","MESSAGES_READ_STATUS","MESSAGES_PARTICIPANTS","REQUEST_ATTACHMENTS",
       "SYSTEM_FEEDBACK","DOCUMENT_INDEX","ACTIVITY_LOG","SETTINGS"];
     const meta = {};
+    const occupiedSheets = [];
     names.forEach(n => {
       const sh = ss.getSheetByName(n);
       if (!sh) throw new Error("Missing sheet: " + n);
@@ -27,9 +28,17 @@ function seedDemoAdditionalData() {
       if (!headers.some(Boolean)) throw new Error("Missing headers: " + n);
       const rows = sh.getLastRow() > 1 ? sh.getRange(2,1,sh.getLastRow()-1,headers.length).getValues() : [];
       const hasData = rows.some(r => r.some(v => v !== "" && v !== null));
-      if (hasData) throw new Error("Phase 2 stopped: " + n + " already has data. No Phase 2 rows were written.");
-      meta[n] = {sh, headers};
+      if (hasData) occupiedSheets.push(n);
+      meta[n] = {sh, headers, hasData};
     });
+    // Existing production completion batches are preserved and skipped.
+    // Other occupied target sheets require relationship mapping before writing,
+    // so stop safely rather than creating orphaned references.
+    const unexpectedOccupied = occupiedSheets.filter(n => n !== "PRODUCTION_COMPLETION_BATCHES");
+    if (unexpectedOccupied.length) {
+      throw new Error("Phase 2 safely stopped before writing. These other target sheets already contain data: " +
+        unexpectedOccupied.join(", ") + ". Existing rows were not changed.");
+    }
     const read = n => {
       const sh = ss.getSheetByName(n), last = sh.getLastRow(), width = sh.getLastColumn();
       if (last < 2) return [];
@@ -41,11 +50,19 @@ function seedDemoAdditionalData() {
     const id = (p,n) => p + "-DEMO2-" + stamp + "-" + String(n).padStart(3,"0");
     const ago = d => { const x = new Date(now); x.setDate(x.getDate()-d); return x; };
     const money = n => Math.round(Number(n || 0)*100)/100;
+    const addedCounts = {};
+    const skippedSheets = [];
     const add = (n, records) => {
-      if (!records.length) return;
+      if (meta[n].hasData) {
+        skippedSheets.push(n);
+        addedCounts[n] = 0;
+        return;
+      }
+      if (!records.length) { addedCounts[n] = 0; return; }
       const h = meta[n].headers;
       const rows = records.map(o => h.map(k => k && o[k] !== undefined ? o[k] : ""));
       meta[n].sh.getRange(meta[n].sh.getLastRow()+1,1,rows.length,h.length).setValues(rows);
+      addedCounts[n] = rows.length;
     };
     const customers=read("CUSTOMERS"), sos=read("SALES_ORDERS"), soItems=read("SALES_ORDER_ITEMS");
     const drs=read("DELIVERY_RECEIPTS"), invoices=read("INVOICES"), payments=read("PAYMENTS");
@@ -172,10 +189,11 @@ function seedDemoAdditionalData() {
       {SETTING_ID:id("SET",2),CATEGORY:"DEMO",SETTING_KEY:"DEMO_DATASET_LABEL",SETTING_VALUE:"MANAGEMENT PRESENTATION DATA",DESCRIPTION:"Identifies generated DEMO records",STATUS:"ACTIVE",UPDATED_AT:now},
       {SETTING_ID:id("SET",3),CATEGORY:"DEMO",SETTING_KEY:"DEMO_DATA_WARNING",SETTING_VALUE:"DEMO ONLY - NOT FOR LIVE OPERATIONS",DESCRIPTION:"Warning label for demo environment",STATUS:"ACTIVE",UPDATED_AT:now}
     ]);
-    const counts={};
-    names.forEach(n=>{const sh=meta[n].sh;counts[n]=sh.getLastRow()-1;});
+    const counts = addedCounts;
+    const totalAdded = Object.values(counts).reduce((a,b)=>a+b,0);
     props.setProperty(marker,stamp);
-    Logger.log(JSON.stringify({batch:stamp,counts:counts,total:Object.values(counts).reduce((a,b)=>a+b,0)}));
-    return {batch:stamp,counts:counts};
+    const result = {batch:stamp,addedCounts:counts,skippedSheets:skippedSheets,totalAdded:totalAdded};
+    Logger.log(JSON.stringify(result));
+    return result;
   } finally { lock.releaseLock(); }
 }
