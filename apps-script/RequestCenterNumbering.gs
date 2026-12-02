@@ -29,6 +29,18 @@ function generateRequestCenterNumber_(company, documentType, dateValue) {
       numberColumn: 2,
       patternPrefix: "REQ"
     },
+    REIMBURSEMENT: {
+      prefix: "RMB",
+      sheetName: CONFIG.SHEETS.REIMBURSEMENTS_MASTER,
+      numberColumn: 2,
+      patternPrefix: "RMB"
+    },
+    PAYMENT_REQUEST: {
+      prefix: "RFP",
+      sheetName: CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER,
+      numberColumn: 2,
+      patternPrefix: "RFP"
+    },
     LIQUIDATION: {
       prefix: "LIQ",
       sheetName: CONFIG.SHEETS.LIQUIDATION_MASTER,
@@ -125,6 +137,14 @@ function generateRequestCenterNumber_(company, documentType, dateValue) {
  */
 function nextRequestNumber_(company, dateValue) {
   return generateRequestCenterNumber_(company, "REQUEST", dateValue);
+}
+
+function nextReimbursementNumber_(company, dateValue) {
+  return generateRequestCenterNumber_(company, "REIMBURSEMENT", dateValue);
+}
+
+function nextPaymentRequestNumber_(company, dateValue) {
+  return generateRequestCenterNumber_(company, "PAYMENT_REQUEST", dateValue);
 }
 
 function nextLiquidationNumber_(company, dateValue) {
