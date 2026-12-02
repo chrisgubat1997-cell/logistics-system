@@ -45,13 +45,14 @@ function repairDemoData() {
       if (lastRow < 2 || lastCol < 1) return [];
       const headers = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(v => String(v || "").trim().toUpperCase());
       return sh.getRange(2, 1, lastRow - 1, lastCol).getValues()
-        .filter(row => row.some(v => v !== "" && v !== null))
         .map((row, index) => {
+          if (!row.some(v => v !== "" && v !== null)) return null;
           const obj = {};
           headers.forEach((h, i) => { if (h) obj[h] = row[i]; });
           obj.__rowIndex = index + 2;
           return obj;
-        });
+        })
+        .filter(Boolean);
     };
     const headerMap = function(sheet) {
       const values = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
