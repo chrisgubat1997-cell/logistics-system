@@ -1517,6 +1517,11 @@ async function saveDeliveryRecord() {
         );
 
 
+    if (!soNumber) {
+        alert("Please enter or select the Sales Order Number.");
+        return;
+    }
+
     if (!dateTransfer) {
 
         alert(
@@ -1708,6 +1713,11 @@ async function saveDRRecord() {
 
     }
 
+
+    if (!soNumber) {
+        alert("Please enter the Sales Order Number linked to this DR.");
+        return;
+    }
 
     if (!dateTransfer) {
 
