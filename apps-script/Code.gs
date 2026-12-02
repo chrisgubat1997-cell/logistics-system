@@ -534,9 +534,9 @@ function getSystemHealth_(payload) {
 
   let spreadsheetId = "";
   if (company === "GREENLIGHT") {
-    spreadsheetId = CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID;
+    spreadsheetId = getOperationalDatabaseId_("GREENLIGHT");
   } else if (company === "GREENMETAL") {
-    spreadsheetId = CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+    spreadsheetId = getOperationalDatabaseId_("GREENMETAL");
   } else {
     spreadsheetId = CONFIG.DATABASE_SPREADSHEET_ID;
   }
