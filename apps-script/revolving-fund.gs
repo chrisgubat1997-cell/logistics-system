@@ -61,11 +61,11 @@ function getRevolvingFundData(payload) {
   const summary = {
     configuredFundAmount: configuredFundAmount,
     fundAmount: fundAmount,
-    totalExpenses: forReplenishment,
+    totalExpenses: expenses,
     forReplenishment: forReplenishment,
     unliquidatedCashAdvance: outstanding,
     previousReplenishmentNotReceived: previousNotReceived,
-    actualCashOnHand: fundAmount - forReplenishment,
+    actualCashOnHand: Math.max(0, fundAmount - expenses - outstanding + previousNotReceived),
     custodian: currentGroup ? currentGroup.custodian : "",
     period: currentGroup ? [currentGroup.periodFrom, currentGroup.periodTo].filter(Boolean).join(" – ") : ""
   };
