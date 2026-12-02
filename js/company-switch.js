@@ -12,6 +12,7 @@
     catch (error) { return {}; }
   }
   function getAllowedCompanies(account) {
+    if (Array.isArray(account.allowedCompanies)) return account.allowedCompanies.map(function(value) { return String(value).trim().toUpperCase(); });
     var raw = String(account.companyAccess || account.COMPANY_ACCESS || "").trim().toUpperCase();
     if (raw === "BOTH") return ["GREENMETAL", "GREENLIGHT"];
     return raw.split(/[,;|]/).map(function (value) { return value.trim(); })
