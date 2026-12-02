@@ -9,7 +9,7 @@ const RC_ALLOWED_ROLES_ = ["ADMIN","SALES","LOGISTICS","FINANCE","PAYMENT","PROD
 
 function rcActor_(payload, roles) {
   const auth = authorizeRole_(payload, roles || RC_ALLOWED_ROLES_);
-  const ss = SpreadsheetApp.openById(AUTH_SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getUsersSpreadsheetId_());
   const sh = ss.getSheetByName("USERS");
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(v => String(v || "").trim().toUpperCase());
@@ -39,9 +39,7 @@ function rcCompany_(company, actor) {
 }
 
 function rcDb_(company) {
-  const id = company === "GREENLIGHT"
-    ? CONFIG.GREENLIGHT_DATABASE_SPREADSHEET_ID
-    : CONFIG.GREENMETAL_DATABASE_SPREADSHEET_ID;
+  const id = getOperationalDatabaseId_(company);
   return SpreadsheetApp.openById(id);
 }
 
@@ -63,7 +61,7 @@ function rcAppend_(ss, sheetName, record) {
 function rcUploadFiles_(files, company, documentNo, actor, link) {
   files = Array.isArray(files) ? files : [];
   if (!files.length) return [];
-  const rootId = CONFIG.REQUEST_CENTER_ATTACHMENTS_FOLDER_ID;
+  const rootId = getDriveFolderId_("REQUEST_CENTER");
   if (!rootId) throw new Error("Request Center attachment folder is not configured.");
   const root = DriveApp.getFolderById(rootId);
   const year = Utilities.formatDate(new Date(), CONFIG.TIMEZONE || "Asia/Manila", "yyyy");
