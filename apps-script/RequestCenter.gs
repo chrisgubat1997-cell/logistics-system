@@ -415,7 +415,18 @@ function requestCenterUpdateStatus(payload) {
     approvedValue = amount;
     sh.getRange(rowIndex + 1, headers.indexOf("APPROVED_AMOUNT") + 1).setValue(amount);
   }
+  if (["REIMBURSEMENT","REQUEST_FOR_PAYMENT"].includes(recordType) && status === "APPROVED" && approvedValue <= 0) {
+    const requestedAmount = Number(values[rowIndex][headers.indexOf("AMOUNT")] || 0);
+    if (!(requestedAmount > 0)) throw new Error("Requested amount is invalid.");
+    approvedValue = requestedAmount;
+    sh.getRange(rowIndex + 1, headers.indexOf("APPROVED_AMOUNT") + 1).setValue(approvedValue);
+  }
   if (status === "DEPOSITED" && recordType !== "REIMBURSEMENT") throw new Error("Deposited status is only valid for reimbursements.");
+  if (status === "PAID" && recordType !== "REQUEST_FOR_PAYMENT" && recordType !== "REQUEST") throw new Error("Paid status is only valid for payment requests.");
+  if (["DEPOSITED","PAID"].includes(status) && ["REIMBURSEMENT","REQUEST_FOR_PAYMENT"].includes(recordType) &&
+      (!(approvedValue > 0) || !values[rowIndex][headers.indexOf("APPROVED_DATE")])) {
+    throw new Error("This request must be approved before it can be marked as paid or deposited.");
+  }
   if (status === "PAID" && recordType !== "REQUEST_FOR_PAYMENT" && recordType !== "REQUEST") throw new Error("Paid status is only valid for payment requests.");
   const requestTypeIndex = headers.indexOf("REQUEST_TYPE");
   const isCashAdvance = !isLiq && requestTypeIndex >= 0 && String(values[rowIndex][requestTypeIndex]).toUpperCase() === "CASH ADVANCE (CA)";
