@@ -5006,7 +5006,7 @@ await openSODetails(
                 if (script) script.remove();
                 script = document.createElement("script");
                 script.id = "create-sales-order-modal-script";
-                script.src = "js/create-sales-order.js?v=20261125-modal01";
+                script.src = "js/create-sales-order.js?v=20261202-offline01";
                 await new Promise((resolve, reject) => {
                     script.onload = resolve;
                     script.onerror = () => reject(new Error("Unable to load Create Sales Order JavaScript."));
