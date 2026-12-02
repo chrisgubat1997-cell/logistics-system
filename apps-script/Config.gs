@@ -23,10 +23,10 @@ const CONFIG = {
 
   // DEMO environment: GEMCOR trial is configured; GPI is intentionally disabled.
   DEMO_USERS_SPREADSHEET_ID:
-    "1cQYID6FVDALklQCYKqK3oRkQEMTG9CzLLq_kD2UJjA0",
+    "1VMGn30S5gUI90xCWj3_hyjydPmo1ZEmscH_5AcWRrJA",
 
   DEMO_GREENMETAL_DATABASE_SPREADSHEET_ID:
-    "17zLc8rl6tB_Rd5i9yHiEtkwmtSNDsWXiFX76ZuwwmpY",
+    "10mkW_9Fafn-O4vnzpZDHa-hTVL--3QD0I3cbJdEsBHE",
 
   DEMO_GREENLIGHT_DATABASE_SPREADSHEET_ID: "",
 
