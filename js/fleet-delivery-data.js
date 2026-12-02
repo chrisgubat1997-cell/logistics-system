@@ -329,6 +329,17 @@ function fdeDateForInput(value) {
     return y + "-" + m + "-" + day;
 }
 
+function getFleetDeliverySessionToken() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+        const account = saved.account || saved.user || saved.profile || saved;
+        return String(saved.sessionToken || saved.session_token || saved.token ||
+            account.sessionToken || account.session_token || account.token || "").trim();
+    } catch (error) {
+        return "";
+    }
+}
+
 async function fleetDeliveryAPI(action, data) {
     const options = {
         method: "GET",
@@ -339,7 +350,10 @@ async function fleetDeliveryAPI(action, data) {
     if (data !== undefined) {
         options.method = "POST";
         options.headers = { "Content-Type": "text/plain;charset=utf-8" };
-        options.body = JSON.stringify({ action: action, data: data });
+        options.body = JSON.stringify({
+            action: action,
+            data: Object.assign({}, data || {}, { sessionToken: getFleetDeliverySessionToken() })
+        });
         url = FLEET_DELIVERY_API_URL;
     }
     const response = await fetch(url, options);
