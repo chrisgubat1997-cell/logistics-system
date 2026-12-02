@@ -76,7 +76,25 @@ let customerCreditRequestId = 0;
    INITIALIZE
    ========================================================= */
 
+function canPreparePaymentByRole() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
+        const account = saved.account || saved.user || saved.profile || saved;
+        const role = String(account.role || account.ROLE || account.accountType || account.account_type || "").trim().toUpperCase();
+        const parts = role.split(/[\\/|,;]+/).map(function (part) { return part.trim(); });
+        return parts.includes("ADMIN") || parts.includes("PAYMENT");
+    } catch (error) {
+        return false;
+    }
+}
+
 async function initializeCreatePayment() {
+
+    if (!canPreparePaymentByRole()) {
+        alert("Your account role is not allowed to prepare or record customer payments. Please contact your administrator.");
+        window.location.replace("payment.html");
+        return;
+    }
 
     initializePaymentResultModal();
 
