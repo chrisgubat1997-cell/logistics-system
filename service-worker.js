@@ -1,4 +1,4 @@
-const CACHE_NAME = "logistech-shell-v1";
+const CACHE_NAME = "logistech-shell-v2";
 const BASE = self.registration.scope;
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([BASE, BASE + "index.html"]).catch(() => {})).then(() => self.skipWaiting()));
