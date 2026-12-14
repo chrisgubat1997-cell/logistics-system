@@ -103,9 +103,22 @@ window.initializeAutosweep=function(){
   catch(err){console.error('Autosweep PDF extraction failed',err);msg.textContent='Unable to read this PDF: '+err.message;}
   finally{btn.disabled=false;btn.textContent='Read SOA & Detect Vehicle';}
  });
- document.getElementById('asConfirmReview')?.addEventListener('click',()=>{
-  if(!extractedSOA)return;const notice=document.getElementById('asSaveNotice');notice.hidden=false;notice.textContent='Review confirmed locally. The system will save extracted SOA values and transaction records only — it will not save or upload the original PDF. Permanent database saving is not connected yet, so nothing has been permanently saved.';
-  document.getElementById('asUploadMsg').textContent='Review complete. Only extracted values will be saved to the database; the original PDF will not be stored. Waiting for database integration.';
+ document.getElementById('asConfirmReview')?.addEventListener('click',async()=>{
+  if(!extractedSOA)return;
+  const notice=document.getElementById('asSaveNotice'),button=document.getElementById('asConfirmReview');
+  const dates=(extractedSOA.period||'').split(' - ');
+  if(dates.length!==2||extractedSOA.endingBalance==null){notice.hidden=false;notice.textContent='Cannot save: SOA period or ending balance is missing.';return;}
+  const account=(()=>{try{return JSON.parse(localStorage.getItem('logitechUser')||'{}')}catch(e){return {}}})();
+  const payload={company:extractedSOA.company==='GEMCOR'?'GREENMETAL':extractedSOA.company,accountName:extractedSOA.accountName,accountNumber:extractedSOA.accountNumber,tagNumber:extractedSOA.tag,periodStart:dates[0],periodEnd:dates[1],previousBalance:extractedSOA.previousBalance??0,totalLoad:extractedSOA.totalLoad??0,totalUsage:extractedSOA.totalUsage??0,totalAdjustment:extractedSOA.totalAdjustment??0,endingBalance:extractedSOA.endingBalance,transactions:extractedSOA.transactions.map(t=>({date:t.date,time:t.time,reference:t.reference,type:t.type,details:t.details,amount:t.amount,assignment:t.assignment}))};
+  button.disabled=true;button.textContent='Saving values…';notice.hidden=false;notice.textContent='Sending extracted values only. Original PDF is not included.';
+  try{
+   const response=await fetch('https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'autosweepSaveSOA',data:Object.assign({},payload,{sessionToken:account.sessionToken||account.session_token||account.token||''})})});
+   const result=JSON.parse(await response.text());if(!response.ok||result.success!==true)throw new Error(result.message||result.error||'Autosweep save failed.');
+   notice.textContent='Saved successfully. '+result.transactionCount+' extracted transactions recorded for '+result.plateNumber+'. Original PDF was not stored.';
+   document.getElementById('asUploadMsg').textContent='Autosweep SOA saved to database.';
+   window.dispatchEvent(new CustomEvent('logistech:autosweep-saved',{detail:result}));
+  }catch(error){notice.textContent='Save failed: '+error.message+' Ensure the Autosweep Apps Script dispatcher is installed and deployed.';}
+  finally{button.disabled=false;button.textContent='Confirm & Save';}
  });
 };
 })();
