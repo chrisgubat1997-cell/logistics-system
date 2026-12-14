@@ -281,6 +281,16 @@ case "getCustomerCreditTransactions":
 case "deleteFleetRecord":
   return deleteFleetRecord(payload);
     /* =====================================================
+       AUTOSWEEP MONITORING
+    ===================================================== */
+
+    case "autosweepSetupSheets":
+    case "autosweepSaveVehicle":
+    case "autosweepSaveSOA":
+    case "autosweepGetData":
+      return handleAutosweepAction_(action, payload);
+
+    /* =====================================================
        SALES ORDER
     ===================================================== */
 
