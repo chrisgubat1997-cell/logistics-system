@@ -137,6 +137,7 @@
 
     <link rel="stylesheet" href="css/system-monitor.css?v=20261110-admin-monitor01">
     <link rel="stylesheet" href="css/so-monitoring.css?v=20261111-customer-36002">
+    <link rel="stylesheet" href="css/autosweep.css?v=20261214-ui01">
     <link rel="stylesheet" href="css/sidebar-navigation.css?v=20261124-05">
     <link rel="stylesheet" href="css/help-feedback.css?v=20261125-03">
     <link rel="stylesheet" href="css/enterprise-ui.css?v=20261126-enterprise01">
@@ -246,6 +247,8 @@
 
 </button>
 
+
+        <button class="menu-btn" type="button" onclick="showPage('autosweep', this)" title="Autosweep Monitoring" aria-label="Autosweep Monitoring"><span class="sidebar-item-icon" aria-hidden="true">🛣️</span><span class="sidebar-item-label">Autosweep Monitoring</span></button>
 
         <!-- =================================================
              INVOICE
@@ -487,6 +490,8 @@
 </div>
 
 
+
+        <div id="autosweep" class="page"><div id="autosweepModule"></div></div>
 
         <!-- =================================================
              DR PRINTING
@@ -1338,6 +1343,7 @@ let deliveryModuleLoaded = false;
 let fleetAnalyticsModuleLoaded = false;
 
 let fleetDataEntryModuleLoaded = false;
+let autosweepModuleLoaded = false;
 
 let invoicingModuleLoaded = false;
 
@@ -1415,6 +1421,7 @@ function showPage(pageId, button) {
         delivery: '#0891b2',
         fleetAnalytics: '#0d9488',
         fleetDataEntry: '#0f766e',
+        autosweep: '#0d9488',
         invoice: '#d97706',
         payment: '#16a34a',
         revolvingFund: '#ca8a04',
@@ -1545,6 +1552,8 @@ if (
        INVOICE
     ===================================================== */
 
+    if (pageId === 'autosweep') loadAutosweepModule();
+
     if (
         pageId === 'invoice'
     ) {
@@ -1645,6 +1654,13 @@ if (
 }
 
 
+
+async function loadAutosweepModule() {
+ const container=document.getElementById('autosweepModule'); if(!container)return;
+ if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261214-ui01',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
+ await loadScriptOnce('js/autosweep.js?v=20261214-ui01','data-autosweep-js');
+ if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
+}
 
 /* =========================================================
    LOAD SCRIPT ONCE
