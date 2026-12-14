@@ -1,6 +1,7 @@
 (function(){
 'use strict';
-const money=n=>(n<0?'-':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});\n// Parentheses in the SOA always mean a negative amount, e.g. (257.00) => -257.00.\nconst parseSignedAmount=s=>{const raw=String(s??'').trim(),negative=/^\\s*\\(.*\\)\\s*$/.test(raw);const n=Number(raw.replace(/[(),\\s]/g,''));return Number.isFinite(n)?(negative?-Math.abs(n):n):null;};
+const money=n=>(n<0?'-':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Parentheses in the SOA always mean a negative amount, e.g. (257.00) => -257.00.\nconst parseSignedAmount=s=>{const raw=String(s??'').trim(),negative=/^\\s*\\(.*\\)\\s*$/.test(raw);const n=Number(raw.replace(/[(),\\s]/g,''));return Number.isFinite(n)?(negative?-Math.abs(n):n):null;};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let extractedSOA=null;
 function companyFromName(name){
