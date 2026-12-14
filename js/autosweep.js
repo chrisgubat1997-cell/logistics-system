@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const money=n=>(n<0?'-':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>(n<0?'-':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});\n// Parentheses in the SOA always mean a negative amount, e.g. (257.00) => -257.00.\nconst parseSignedAmount=s=>{const raw=String(s??'').trim(),negative=/^\\s*\\(.*\\)\\s*$/.test(raw);const n=Number(raw.replace(/[(),\\s]/g,''));return Number.isFinite(n)?(negative?-Math.abs(n):n):null;};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let extractedSOA=null;
 function companyFromName(name){
@@ -47,17 +47,17 @@ function parseSOAText(lines){
    const dm=line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})/);
    const am=line.match(/([\d,]+\.\d{2})\s*$/);
    if(dm&&am&&!/^Total\s*:/i.test(line)&&!/Grand Total Usage/i.test(line)){
-    const amount=Number(am[1].replace(/,/g,''));const details=line.slice(dm.index+dm[0].length,line.lastIndexOf(am[0])).trim();
+    const amount=-Math.abs(parseSignedAmount(am[1])??0);const details=line.slice(dm.index+dm[0].length,line.lastIndexOf(am[0])).trim();
     transactions.push({date:dm[1],time:dm[2],reference:ref,type:'Toll Usage',details:details||'Toll transaction',amount:-amount,assignment:'',sourceLine:line});
    }
   }
   if(section==='adjustments'){
    const m=line.match(/(\d{6,})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(CREDIT OTHER|DEBIT OTHER)\s+\(?([\d,]+\.\d{2})\)?/i);
-   if(m){const debit=m[4].toUpperCase().startsWith('DEBIT');transactions.push({date:m[2],time:m[3],reference:m[1],type:debit?'Debit Adjustment':'Credit Adjustment',details:m[4].toUpperCase(),amount:(debit?-1:1)*Number(m[5].replace(/,/g,'')),assignment:'',sourceLine:line});}
+   if(m){const debit=m[4].toUpperCase().startsWith('DEBIT');transactions.push({date:m[2],time:m[3],reference:m[1],type:debit?'Debit Adjustment':'Credit Adjustment',details:m[4].toUpperCase(),amount:parseSignedAmount(m[5])??(debit?-Number(m[5].replace(/,/g,'')):Number(m[5].replace(/,/g,''))),assignment:'',sourceLine:line});}
   }
   if(section==='replenishment'){
    const m=line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(AR\w+)\s+(.+?)\s+(CASH|CREDIT CARD|ONLINE|GCASH)\s+([\d,]+\.\d{2})\s*$/i);
-   if(m){transactions.push({date:m[1],time:m[2],reference:m[3],type:'Replenishment',details:(m[4]+' '+m[5]).trim(),amount:Number(m[6].replace(/,/g,'')),assignment:'',sourceLine:line});}
+   if(m){transactions.push({date:m[1],time:m[2],reference:m[3],type:'Replenishment',details:(m[4]+' '+m[5]).trim(),amount:parseSignedAmount(m[6])??Number(m[6].replace(/,/g,'')),assignment:'',sourceLine:line});}
   }
  }
  const totalUsage=valueAfter(text,'Total Usage')??valueAfter(text,'Grand Total Usage');
@@ -103,8 +103,8 @@ window.initializeAutosweep=function(){
   finally{btn.disabled=false;btn.textContent='Read SOA & Detect Vehicle';}
  });
  document.getElementById('asConfirmReview')?.addEventListener('click',()=>{
-  if(!extractedSOA)return;const notice=document.getElementById('asSaveNotice');notice.hidden=false;notice.textContent='Review confirmed locally. Database saving is not connected yet, so no SOA or transaction has been permanently saved. The database connection will be added in the next phase.';
-  document.getElementById('asUploadMsg').textContent='Review complete. Waiting for database integration before permanent save.';
+  if(!extractedSOA)return;const notice=document.getElementById('asSaveNotice');notice.hidden=false;notice.textContent='Review confirmed locally. The system will save extracted SOA values and transaction records only — it will not save or upload the original PDF. Permanent database saving is not connected yet, so nothing has been permanently saved.';
+  document.getElementById('asUploadMsg').textContent='Review complete. Only extracted values will be saved to the database; the original PDF will not be stored. Waiting for database integration.';
  });
 };
 })();
