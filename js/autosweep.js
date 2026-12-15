@@ -124,10 +124,11 @@
     const account = text.match(/Account\s*Name\s*:\s*([^\n]+)/i);
     const accountNo = text.match(/Account\s*Number\s*:\s*(\d+)/i);
     const mappings = getMappings();
-    const company = companyFromName(account && account[1]);
+    // SOA account name may belong to the other company while the vehicle mapping
+    // is intentionally shared. Match by Tag Number only; save under active DB company.
     const normalizedTag = tag ? String(tag[1]).replace(/\D/g, '') : '';
     const match = normalizedTag ? mappings[normalizedTag] : null;
-    const vehicle = match && (!company || canonicalCompany(match.company) === canonicalCompany(company)) ? match : null;
+    const vehicle = match || null;
     const transactions = [];
     let reference = '';
     let section = '';
