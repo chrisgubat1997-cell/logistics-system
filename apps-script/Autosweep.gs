@@ -388,12 +388,14 @@ function autosweepGetDataApi_(payload) {
   });
 
   var balancesByVehicle = {};
+  // Associate balances are carried forward from the latest saved SOA's
+  // Previous Balance/opening allocation, then updated ONLY with transactions
+  // belonging to that latest SOA. Older SOA transactions are already reflected
+  // in the latest SOA Previous Balance and must not be added a second time.
   transactions.forEach(function(row) {
     var key = String(row[3]);
-    var baseline = latestAdjustmentByTag[key];
-    // Opening balance already includes activity through its effective date.
-    // Only transactions dated after that date are added to the baseline.
-    if (baseline && String(row[5] || "") <= String(baseline[3] || "")) return;
+    var latestSoa = latestByTag[key];
+    if (!latestSoa || String(row[1]) !== String(latestSoa[0])) return;
     if (!balancesByVehicle[key]) balancesByVehicle[key] = { associate1: 0, associate2: 0, unassigned: 0 };
     if (String(row[11]) === "ASSOCIATE_1") balancesByVehicle[key].associate1 += Number(row[12]) || 0;
     else if (String(row[11]) === "ASSOCIATE_2") balancesByVehicle[key].associate2 += Number(row[13]) || 0;
@@ -419,6 +421,7 @@ function autosweepGetDataApi_(payload) {
         actualBalance: soa ? Number(soa[12]) || 0 : null,
         systemBalance: soa ? Number(soa[12]) || 0 : (baseline ? (Number(baseline[5]) || 0) + (Number(baseline[6]) || 0) : null),
         periodStart: soa ? soa[6] : "", periodEnd: soa ? soa[7] : "",
+        latestSoaId: soa ? String(soa[0]) : "",
         associate1Net: Math.round((opening1 + balance.associate1) * 100) / 100,
         associate2Net: Math.round((opening2 + balance.associate2) * 100) / 100,
         openingAssociate1: opening1,
