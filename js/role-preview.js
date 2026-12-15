@@ -32,7 +32,7 @@
     const style = document.createElement('style');
     style.id = 'rolePreviewStyles';
     style.textContent = `
-      #rolePreviewOpen{border:1px solid rgba(37,99,235,.28);background:rgba(37,99,235,.08);color:var(--text-primary,#17324d);border-radius:8px;padding:8px 11px;font:700 11px/1.2 inherit;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+      #rolePreviewOpen{border:1px solid rgba(37,99,235,.28);background:rgba(37,99,235,.08);color:var(--text-primary,#17324d);border-radius:8px;padding:8px 11px;font:700 11px/1.2 Arial,sans-serif;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
       #rolePreviewOpen:hover{background:rgba(37,99,235,.15)}
       #rolePreviewModal{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(8,18,32,.55);backdrop-filter:blur(5px)}
       #rolePreviewModal.is-open{display:flex}
