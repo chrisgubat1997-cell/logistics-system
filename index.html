@@ -28,6 +28,7 @@
     })();
     </script>
     <script src="js/app-modal.js?v=20261110-logout-confirm01"></script>
+    <script src="js/role-preview.js?v=20261215-role-preview-01"></script>
 
 
 
@@ -3464,13 +3465,15 @@ async function loadSystemSettingsModule() {
 ========================================================= */
 let revolvingFundModuleLoaded = false;
 async function loadRevolvingFundModule() {
-    const roleData = (function () {
-        try {
-            const u = JSON.parse(localStorage.getItem('logitechUser') || '{}');
-            const a = u.account || u.user || u;
-            return String(a.role || a.ROLE || a.accountType || a.account_type || a.accounttype || a.type || '').trim().toUpperCase();
-        } catch (e) { return ''; }
-    })();
+    const roleData = typeof window.logitechGetEffectiveRole === 'function'
+        ? window.logitechGetEffectiveRole()
+        : (function () {
+            try {
+                const u = JSON.parse(localStorage.getItem('logitechUser') || '{}');
+                const a = u.account || u.user || u;
+                return String(a.role || a.ROLE || a.accountType || a.account_type || a.accounttype || a.type || '').trim().toUpperCase();
+            } catch (e) { return ''; }
+        })();
     if (!['ADMIN', 'LOGISTICS'].includes(roleData)) {
         const container = document.getElementById('revolvingFundModule');
         if (container) container.innerHTML = '<div style="padding:24px;border:1px solid #e3e8ef;border-radius:12px"><h2>Access restricted</h2><p>This module is available to Logistics and Admin accounts only.</p></div>';
@@ -3736,9 +3739,12 @@ function loadUserAccount() {
         button.removeAttribute('aria-hidden');
     });
 
-    const currentRole = String(
+    const actualRole = String(
         user.role || user.ROLE || user.accountType || user.account_type || user.type || ''
     ).trim().toUpperCase();
+    const currentRole = actualRole === 'ADMIN' && typeof window.logitechGetEffectiveRole === 'function'
+        ? window.logitechGetEffectiveRole()
+        : actualRole;
     const adminCreateAction = document.getElementById('adminCreateAccountAction');
     if (adminCreateAction) {
         adminCreateAction.style.display = currentRole === 'ADMIN' ? 'block' : 'none';
