@@ -87,7 +87,9 @@
       .sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4])
       .forEach(item => {
         const y = item.transform[5];
-        let group = groups.find(entry => Math.abs(entry.y - y) < 2.2);
+        // Keep fragments on the same printed row together. The PDF uses a compact 9.35pt gap
+        // between consecutive toll rows, so this tolerance will not merge adjacent transactions.
+        let group = groups.find(entry => Math.abs(entry.y - y) < 4.5);
         if (!group) {
           group = { y: y, items: [] };
           groups.push(group);
