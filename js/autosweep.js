@@ -297,36 +297,50 @@
   function renderBalances(data) {
     const vehicles = data.vehicles || [];
     const transactions = data.transactions || [];
-    const byTag = {};
-    transactions.forEach(transaction => {
-      const tag = String(transaction.tagNumber);
-      if (!byTag[tag]) byTag[tag] = {
-        a1Credit: 0, a1Debit: 0, a2Credit: 0, a2Debit: 0
-      };
-      const share1 = Number(transaction.associate1Share) || 0;
-      const share2 = Number(transaction.associate2Share) || 0;
-      if (share1 >= 0) byTag[tag].a1Credit += share1;
-      else byTag[tag].a1Debit += Math.abs(share1);
-      if (share2 >= 0) byTag[tag].a2Credit += share2;
-      else byTag[tag].a2Debit += Math.abs(share2);
-    });
-
     const rows = [];
     vehicles.forEach(vehicle => {
-      const balance = byTag[String(vehicle.tagNumber)] || { a1Credit: 0, a1Debit: 0, a2Credit: 0, a2Debit: 0 };
+      const byAssociate = {
+        a1: { credit: 0, debit: 0, opening: Number(vehicle.openingAssociate1) || 0 },
+        a2: { credit: 0, debit: 0, opening: Number(vehicle.openingAssociate2) || 0 }
+      };
+      transactions.forEach(transaction => {
+        if (String(transaction.tagNumber) !== String(vehicle.tagNumber)) return;
+        if (vehicle.balanceAsOfDate && String(transaction.date || '') <= String(vehicle.balanceAsOfDate)) return;
+        const share1 = Number(transaction.associate1Share) || 0;
+        const share2 = Number(transaction.associate2Share) || 0;
+        if (share1 >= 0) byAssociate.a1.credit += share1;
+        else byAssociate.a1.debit += Math.abs(share1);
+        if (share2 >= 0) byAssociate.a2.credit += share2;
+        else byAssociate.a2.debit += Math.abs(share2);
+      });
+
       [
-        { name: 'Associate 1', credit: balance.a1Credit, debit: balance.a1Debit, net: balance.a1Credit - balance.a1Debit },
-        { name: 'Associate 2', credit: balance.a2Credit, debit: balance.a2Debit, net: balance.a2Credit - balance.a2Debit }
+        { name: 'Associate 1', values: byAssociate.a1 },
+        { name: 'Associate 2', values: byAssociate.a2 }
       ].forEach(item => {
+        const net = item.values.opening + item.values.credit - item.values.debit;
         rows.push('<tr><td>' + item.name + '</td><td>' + esc(vehicle.plateNumber) + '</td>' +
-          '<td class="positive">' + money(item.credit) + '</td><td class="negative">' + money(-item.debit) + '</td>' +
-          '<td class="' + (item.net < 0 ? 'negative' : 'positive') + '">' + money(item.net) + '</td>' +
-          '<td class="' + (item.net < 0 ? 'negative' : 'positive') + '">' + (item.net < 0 ? 'Negative' : 'Positive') + '</td></tr>');
+          '<td>' + money(item.values.opening) + '</td>' +
+          '<td class="positive">' + money(item.values.credit) + '</td>' +
+          '<td class="negative">' + money(-item.values.debit) + '</td>' +
+          '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + money(net) + '</td>' +
+          '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + (net < 0 ? 'Negative' : 'Positive') + '</td></tr>');
       });
     });
     document.getElementById('asBalanceRows').innerHTML = rows.length
       ? rows.join('')
-      : '<tr><td colspan="6" class="as-empty-cell">No associate transactions yet.</td></tr>';
+      : '<tr><td colspan="7" class="as-empty-cell">No associate balances yet.</td></tr>';
+  }
+
+  function renderAdjustmentVehicleOptions(data) {
+    const select = document.getElementById('asAdjustmentVehicle');
+    if (!select) return;
+    const current = select.value;
+    const vehicles = (data.vehicles || []).filter(vehicle => String(vehicle.status).toUpperCase() === 'ACTIVE');
+    select.innerHTML = '<option value="">Select active vehicle</option>' + vehicles.map(vehicle =>
+      '<option value="' + esc(vehicle.tagNumber) + '">' + esc(vehicle.plateNumber) + ' — Tag ' + esc(vehicle.tagNumber) + '</option>'
+    ).join('');
+    if (vehicles.some(vehicle => String(vehicle.tagNumber) === current)) select.value = current;
   }
 
   function renderHistory(data) {
@@ -346,6 +360,7 @@
     renderOverview(autosweepData);
     renderBalances(autosweepData);
     renderHistory(autosweepData);
+    renderAdjustmentVehicleOptions(autosweepData);
   }
 
   async function loadData() {
@@ -459,11 +474,49 @@
     });
 
     const role = getRole();
+    if (role === 'ADMIN') {
+      root.querySelectorAll('[data-admin-only]').forEach(element => { element.hidden = false; });
+      const dateField = document.getElementById('asAdjustmentDate');
+      if (dateField && !dateField.value) {
+        const now = new Date();
+        dateField.value = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      }
+    }
     if (!['ADMIN', 'LOGISTICS'].includes(role)) {
       document.getElementById('asConnectionStatus').textContent = 'Autosweep Monitoring is available to ADMIN and LOGISTICS accounts only.';
       document.getElementById('asConnectionStatus').classList.add('negative');
       root.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
       return;
+    }
+
+    if (role === 'ADMIN') {
+      const adjustmentForm = document.getElementById('asBalanceAdjustmentForm');
+      adjustmentForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('asSaveBalanceAdjustment');
+        button.disabled = true;
+        setMessage('asAdjustmentMessage', 'Saving opening balance…', false);
+        try {
+          const result = await callAutosweep('autosweepSaveBalanceAdjustment', {
+            tagNumber: document.getElementById('asAdjustmentVehicle').value,
+            amount: document.getElementById('asAdjustmentAmount').value,
+            assignment: document.getElementById('asAdjustmentAssignment').value,
+            effectiveDate: document.getElementById('asAdjustmentDate').value,
+            remarks: document.getElementById('asAdjustmentRemarks').value
+          });
+          adjustmentForm.reset();
+          const dateField = document.getElementById('asAdjustmentDate');
+          const now = new Date();
+          dateField.value = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+          document.getElementById('asAdjustmentAssignment').value = 'ASSOCIATE_1';
+          await loadData();
+          setMessage('asAdjustmentMessage', 'Opening balance saved for ' + result.plateNumber + '. Associate balances have been recalculated.', false);
+        } catch (error) {
+          setMessage('asAdjustmentMessage', error.message, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
     }
 
     const vehicleForm = document.getElementById('asVehicleForm');
