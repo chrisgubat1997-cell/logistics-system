@@ -63,11 +63,15 @@
     return result;
   }
 
+  function canonicalCompany(value) {
+    const company = String(value || '').trim().toUpperCase();
+    if (company === 'GEMCOR' || company === 'GREENMETAL' || company.includes('GREENMETAL')) return 'GREENMETAL';
+    if (company === 'GPI' || company === 'GREENLIGHT' || company.includes('GREENLIGHT')) return 'GREENLIGHT';
+    return company;
+  }
+
   function companyFromName(name) {
-    const value = String(name || '').toUpperCase();
-    if (value.includes('GREENLIGHT') || /\bGPI\b/.test(value)) return 'GREENLIGHT';
-    if (value.includes('GREENMETAL') || /\bGEMCOR\b/.test(value)) return 'GREENMETAL';
-    return '';
+    return canonicalCompany(name);
   }
 
   function getMappings() {
@@ -117,7 +121,7 @@
     const mappings = getMappings();
     const company = companyFromName(account && account[1]);
     const match = tag ? mappings[tag[1]] : null;
-    const vehicle = match && (!company || match.company === company) ? match : null;
+    const vehicle = match && (!company || canonicalCompany(match.company) === canonicalCompany(company)) ? match : null;
     const transactions = [];
     let reference = '';
     let section = '';
