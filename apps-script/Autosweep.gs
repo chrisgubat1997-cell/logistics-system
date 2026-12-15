@@ -234,6 +234,10 @@ function autosweepSaveSOAApi_(payload) {
       throw new Error("Transaction " + (index + 1) + " has no valid associate assignment.");
     }
     var type = autosweepText_(item.type, "transaction type", 80);
+    var transactionCompany = autosweepCanonicalCompany_(item.company || company);
+    if (["GREENMETAL", "GREENLIGHT"].indexOf(transactionCompany) < 0) {
+      throw new Error("Transaction " + (index + 1) + " must be assigned to GEMCOR or GPI.");
+    }
     var amount = autosweepMoney_(item.amount, "transaction amount");
     if (/TOLL|USAGE/i.test(type)) amount = -Math.abs(amount);
 
@@ -246,7 +250,7 @@ function autosweepSaveSOAApi_(payload) {
 
     return {
       row: [
-        Utilities.getUuid(), "", company, tag, vehicle.plateNumber,
+        Utilities.getUuid(), "", transactionCompany, tag, vehicle.plateNumber,
         autosweepDate_(item.date, "transaction"),
         String(item.time || ""), String(item.reference || ""),
         type, String(item.details || ""), amount, assignment, share1, share2, new Date()
