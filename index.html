@@ -1658,7 +1658,7 @@ if (
 async function loadAutosweepModule() {
  const container=document.getElementById('autosweepModule'); if(!container)return;
  if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-soa-liquidation-a4-02',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
- await loadScriptOnce('js/autosweep.js?v=20261215-remove-associate-balances-01','data-autosweep-js');
+ await loadScriptOnce('js/autosweep.js?v=20261215-admin-transfer-tab-02','data-autosweep-js');
  if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
 }
 
