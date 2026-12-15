@@ -163,10 +163,10 @@ function autosweepSaveSOAApi_(payload) {
   var company = autosweepActiveCompany_();
   var sheets = autosweepRequireSheets_();
 
+  // Keep the original SOA account name for reference, but do not use it to
+  // reject a shared vehicle. Vehicle ownership is determined by the active
+  // LOGIS-TECH database and the registered Tag Number mapping.
   var accountName = autosweepText_(payload.accountName, "SOA account name", 200);
-  if (!autosweepAccountMatchesCompany_(accountName, company)) {
-    throw new Error("The company detected in the SOA does not match your active LOGIS-TECH company. Switch company before saving.");
-  }
 
   var tag = autosweepText_(payload.tagNumber, "Autosweep tag number", 40).replace(/\s/g, "");
   var periodStart = autosweepDate_(payload.periodStart, "period start");
