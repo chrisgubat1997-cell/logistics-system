@@ -36,7 +36,10 @@
 
   function getRole() {
     const account = getAccount();
-    return String(account.role || account.ROLE || account.accountType || account.account_type || '').trim().toUpperCase();
+    const actualRole = String(account.role || account.ROLE || account.accountType || account.account_type || '').trim().toUpperCase();
+    return actualRole === 'ADMIN' && typeof window.logitechGetEffectiveRole === 'function'
+      ? window.logitechGetEffectiveRole()
+      : actualRole;
   }
 
   async function callAutosweep(action, data) {
