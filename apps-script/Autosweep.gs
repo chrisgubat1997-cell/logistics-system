@@ -196,12 +196,32 @@ function autosweepSaveSOAApi_(payload) {
 
   var vehicleRows = autosweepRows_(sheets.vehicles);
   var vehicle = null;
-  vehicleRows.forEach(function(row) {
+  var vehicleRowIndex = -1;
+  vehicleRows.forEach(function(row, index) {
     if (String(row[3]).replace(/\s/g, "") === tag && String(row[4]).toUpperCase() === "ACTIVE") {
       vehicle = { plateNumber: String(row[2]) };
+      vehicleRowIndex = index + 2;
     }
   });
-  if (!vehicle) throw new Error("No active vehicle mapping was found for Tag Number " + tag + ". Add it in Vehicle Management first.");
+  if (!vehicle && payload.plateNumber) {
+    var selectedPlate = String(payload.plateNumber).trim().toUpperCase();
+    vehicleRows.forEach(function(row, index) {
+      if (String(row[2]).trim().toUpperCase() === selectedPlate && String(row[4]).toUpperCase() === "ACTIVE") {
+        vehicle = { plateNumber: String(row[2]), rowIndex: index + 2 };
+      }
+    });
+    if (!vehicle) throw new Error("The selected plate number is not an active registered vehicle.");
+    // Persist the manually confirmed SOA Tag Number against the selected plate.
+    // Prevent assigning a tag that is already mapped to a different active plate.
+    var tagUsedByOther = vehicleRows.some(function(row) {
+      return String(row[3]).replace(/\s/g, "") === tag &&
+        String(row[2]).trim().toUpperCase() !== selectedPlate &&
+        String(row[4]).toUpperCase() === "ACTIVE";
+    });
+    if (tagUsedByOther) throw new Error("This Tag Number is already assigned to another active vehicle.");
+    sheets.vehicles.getRange(vehicle.rowIndex, 4).setValue(tag);
+  }
+  if (!vehicle) throw new Error("No active vehicle mapping was found for Tag Number " + tag + ". Select a registered plate manually or add the mapping in Vehicle Management.");
 
   var prepared = transactions.map(function(item, index) {
     var assignment = String(item.assignment || "").trim().toUpperCase();
