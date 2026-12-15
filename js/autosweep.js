@@ -397,10 +397,18 @@
     const status = document.getElementById('asAssignmentStatus');
     if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.';
     if (button) button.disabled = !total || assigned !== total || !extractedSOA ||
-      !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.endingBalance == null;
+      !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.computedEndingBalance == null;
   }
 
   function renderReview(data) {
+    const matchedSystemVehicle = (autosweepData.vehicles || []).find(vehicle =>
+      String(vehicle.tagNumber).replace(/\\s/g, '') === String(data.tag || '').replace(/\\s/g, '') &&
+      String(vehicle.status || '').toUpperCase() === 'ACTIVE');
+    data.systemPreviousBalance = matchedSystemVehicle && matchedSystemVehicle.systemBalance != null
+      ? Number(matchedSystemVehicle.systemBalance) : null;
+    data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
+      data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
+    ) * 100) / 100;
     document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
     document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
     document.getElementById('asDetectedVehicle').textContent = data.vehicle
@@ -411,11 +419,11 @@
 
     const summary = [
       ['Account Number', data.accountNumber || '—'],
-      ['Previous Balance', data.previousBalance == null ? '—' : money(data.previousBalance)],
+      ['Previous Balance (System)', data.systemPreviousBalance == null ? 'No system balance' : money(data.systemPreviousBalance)],
       ['Total Load / Top-up', data.totalLoad == null ? '—' : money(data.totalLoad)],
       ['Total Usage', data.totalUsage == null ? '—' : money(data.totalUsage)],
       ['Total Adjustment', data.totalAdjustment == null ? '—' : money(data.totalAdjustment)],
-      ['Ending Balance', data.endingBalance == null ? '—' : money(data.endingBalance)]
+      ['Ending Balance (Computed)', data.computedEndingBalance == null ? '—' : money(data.computedEndingBalance)]
     ];
     document.getElementById('asSummaryGrid').innerHTML = summary.map(item =>
       '<div><small>' + esc(item[0]) + '</small><b>' + esc(item[1]) + '</b></div>'
@@ -425,6 +433,10 @@
     if (!data.period) warnings.push('Statement period was not detected.');
     if (!data.tag) warnings.push('Autosweep Tag Number was not detected.');
     if (!data.vehicle) warnings.push('No active vehicle mapping matched this Tag Number.');
+    if (data.systemPreviousBalance == null) warnings.push('No existing system balance was found for this vehicle. Ask ADMIN to set an opening balance first. The PDF Previous Balance will be ignored.');
+    if (data.computedEndingBalance != null && data.endingBalance != null && Math.abs(data.computedEndingBalance - Number(data.endingBalance)) > 0.01) {
+      warnings.push('Computed ending balance (' + money(data.computedEndingBalance) + ') differs from the PDF ending balance (' + money(data.endingBalance) + '). The system-computed value will be saved.');
+    }
     if (!data.transactions.length) warnings.push('No transaction rows were extracted. Scanned PDFs may require OCR.');
     if (data.totalUsage != null) {
       const extractedUsage = Math.abs(data.transactions.filter(item => /TOLL|USAGE/i.test(item.type))
@@ -583,7 +595,7 @@
       const notice = document.getElementById('asSaveNotice');
       const button = document.getElementById('asConfirmReview');
       const dates = (extractedSOA.period || '').split(' - ');
-      if (dates.length !== 2 || extractedSOA.endingBalance == null || !extractedSOA.vehicle) {
+      if (dates.length !== 2 || extractedSOA.computedEndingBalance == null || extractedSOA.systemPreviousBalance == null || !extractedSOA.vehicle) {
         notice.hidden = false;
         notice.textContent = 'Cannot save: verify the statement period, ending balance, and active Tag Number to Plate mapping.';
         return;
@@ -599,11 +611,11 @@
           tagNumber: extractedSOA.tag,
           periodStart: dates[0],
           periodEnd: dates[1],
-          previousBalance: extractedSOA.previousBalance ?? 0,
+          previousBalance: extractedSOA.systemPreviousBalance,
           totalLoad: extractedSOA.totalLoad ?? 0,
           totalUsage: extractedSOA.totalUsage ?? 0,
           totalAdjustment: extractedSOA.totalAdjustment ?? 0,
-          endingBalance: extractedSOA.endingBalance,
+          endingBalance: extractedSOA.computedEndingBalance,
           transactions: extractedSOA.transactions.map(transaction => ({
             date: transaction.date,
             time: transaction.time,
@@ -614,7 +626,8 @@
             assignment: transaction.assignment
           }))
         });
-        notice.textContent = 'Saved successfully. ' + result.transactionCount +
+        notice.textContent = 'Saved successfully. System Previous Balance: ' + money(result.previousBalance) +
+          ' • New Ending Balance: ' + money(result.endingBalance) + '. ' + result.transactionCount +
           ' transactions recorded for ' + result.plateNumber + '. Original PDF was not stored.';
         document.getElementById('asUploadMsg').textContent = 'Autosweep SOA saved to the active company database.';
         await loadData();
