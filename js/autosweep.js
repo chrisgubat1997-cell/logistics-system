@@ -120,7 +120,11 @@
   function parseSOAText(lines) {
     const text = lines.join('\n');
     const period = text.match(/Period\s*:\s*(\d{2}\/\d{2}\/\d{4})\s*-\s*(\d{2}\/\d{2}\/\d{4})/i);
-    const tag = text.match(/Tag\s*Number\s*:\s*(\d{5,})/i);
+    // PDF.js may split the Tag Number into separate text fragments or lines.
+    // Accept spaces/hyphens between digits, then normalize to digits only.
+    const tagMatch = text.match(/(?:Tag\s*Number|Tag\s*No\.?)\s*:?\s*((?:\d[\s-]*){5,})/i);
+    const tagDigits = tagMatch ? tagMatch[1].replace(/\D/g, '').slice(0, 20) : '';
+    const tag = tagDigits ? [tagDigits] : null;
     const account = text.match(/Account\s*Name\s*:\s*([^\n]+)/i);
     const accountNo = text.match(/Account\s*Number\s*:\s*(\d+)/i);
     const mappings = getMappings();
