@@ -401,10 +401,10 @@
     const total = rows.length;
     const button = document.getElementById('asConfirmReview');
     const status = document.getElementById('asAssignmentStatus');
-    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.' + (loadAmount > 0 ? (loadAssigned ? ' • Load assigned.' : ' • Assign the SOA load.') : '');
     const loadAmount = extractedSOA ? Number(extractedSOA.totalLoad) || 0 : 0;
     const loadSelect = document.getElementById('asLoadAssignment');
     const loadAssigned = loadAmount <= 0 || !!(loadSelect && loadSelect.value);
+    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.' + (loadAmount > 0 ? (loadAssigned ? ' • Load assigned.' : ' • Assign the SOA load.') : '');
     const hasAllocatableValue = total > 0 || loadAmount > 0;
     if (button) button.disabled = !hasAllocatableValue || assigned !== total || !loadAssigned || !extractedSOA ||
       !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.computedEndingBalance == null;
@@ -425,6 +425,10 @@
   }
 
   function renderReview(data) {
+    data.transactions = (data.transactions || []).filter(transaction =>
+      !/REPLENISHMENT|LOAD\s*\/\s*TOP.?UP/i.test(String(transaction.type || '')));
+    const loadSelect = document.getElementById('asLoadAssignment');
+    if (loadSelect) loadSelect.value = '';
     const activeVehicles = (autosweepData.vehicles || []).filter(vehicle =>
       String(vehicle.status || '').toUpperCase() === 'ACTIVE');
     const matchedSystemVehicle = activeVehicles.find(vehicle =>
