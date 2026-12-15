@@ -167,7 +167,7 @@
 
   <section class="as-view" id="as-history">
     <h2>SOA History</h2>
-    <p>Saved statements by vehicle and coverage period.</p>
+    <p>Saved statements by vehicle and coverage period. Double-click any row to view its SOA summary and transactions.</p>
     <div class="as-table-wrap">
       <table>
         <thead><tr><th>Plate Number</th><th>Tag Number</th><th>Period</th><th>Previous Balance</th><th>Total Load</th><th>Total Usage</th><th>Total Adjustment</th><th>Ending Balance</th><th>Transactions</th></tr></thead>
@@ -210,5 +210,21 @@
     </div>
   </section>
 
+  <div class="as-soa-modal" id="asSoaDetailModal" hidden aria-hidden="true">
+    <div class="as-soa-modal-backdrop" data-as-soa-close></div>
+    <section class="as-soa-modal-panel" role="dialog" aria-modal="true" aria-labelledby="asSoaModalTitle">
+      <header class="as-soa-modal-head">
+        <div><small> AUTOSWEEP • STATEMENT DETAILS</small><h2 id="asSoaModalTitle">SOA Period Summary</h2><p id="asSoaModalSubtitle">—</p></div>
+        <button type="button" class="as-soa-modal-close" data-as-soa-close aria-label="Close">×</button>
+      </header>
+      <div class="as-soa-modal-summary" id="asSoaModalSummary"></div>
+      <div class="as-soa-modal-meta" id="asSoaModalMeta"></div>
+      <h3>Transactions for this SOA</h3>
+      <div class="as-table-wrap as-soa-modal-table">
+        <table><thead><tr><th>Date / Time</th><th>Reference</th><th>Type</th><th>Details</th><th>Amount</th><th>Assignment</th></tr></thead>
+        <tbody id="asSoaModalTransactions"></tbody></table>
+      </div>
+    </section>
+  </div>
   <footer class="as-foot">Balance rule: associate current balance = manual opening balance plus transactions dated after the opening balance date. Shared transactions are split 50/50. Actual vehicle balance remains the ending balance reported by Autosweep.</footer>
 </section>
