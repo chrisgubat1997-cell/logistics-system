@@ -1659,7 +1659,7 @@ if (
 async function loadAutosweepModule() {
  const container=document.getElementById('autosweepModule'); if(!container)return;
  if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-soa-liquidation-a4-02',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
- await loadScriptOnce('js/autosweep.js?v=20261215-admin-transfer-tab-02','data-autosweep-js');
+ await loadScriptOnce('js/autosweep.js?v=20261215-role-preview-01','data-autosweep-js');
  if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
 }
 
@@ -4039,7 +4039,7 @@ document.addEventListener(
 <script src="js/offline-manager.js?v=20261202-systemwide02"></script>
 <script src="js/sync-manager.js?v=20261109-maintenance01"></script>
 <script src="js/sales-order.js?v=20261202-demo-api-fix01"></script>
-<script src="js/role-action-visibility.js?v=20261202-payment-role02"></script>
+<script src="js/role-action-visibility.js?v=20261215-role-preview-01"></script>
 <script src="js/messages.js?v=20261109-sendstatus01"></script>
 <script src="js/request-center.js?v=20261202-personal-table03"></script>
 <script src="js/liquidation.js?v=20261125-live02"></script>
