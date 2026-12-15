@@ -451,7 +451,7 @@
         data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
           data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
         ) * 100) / 100;
-        document.getElementById('asDetectedVehicle').textContent = selected ? selected.plateNumber + ' (Manual selection)' : 'Please select a registered Tag Number.';
+        document.getElementById('asDetectedPlate').textContent = selected ? selected.plateNumber : 'Please select a registered Tag Number.';
         const warning = document.getElementById('asReviewWarning');
         if (warning && selected) {
           warning.textContent = warning.textContent
@@ -481,8 +481,8 @@
     ) * 100) / 100;
     document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
     document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
-    document.getElementById('asDetectedVehicle').textContent = data.vehicle
-      ? data.vehicle.plate : 'No automatic match — select a registered plate below.';
+    document.getElementById('asDetectedPlate').textContent = data.vehicle
+      ? data.vehicle.plate : 'Select a Tag Number to display its plate.';
     document.getElementById('asDetectedBalance').textContent =
       data.endingBalance == null ? 'Not detected' : money(data.endingBalance);
     document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions';
