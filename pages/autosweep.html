@@ -15,6 +15,7 @@
     <button data-tab="vehicles" data-admin-only hidden type="button">Vehicle Management</button>
     <button data-tab="history" type="button">SOA History</button>
     <button data-tab="adjustment" data-admin-only hidden type="button">Balance Adjustment</button>
+    <button data-tab="transfer" data-admin-only hidden type="button">Balance Transfer</button>
   </nav>
 
   <section class="as-view active" id="as-overview">
@@ -34,6 +35,11 @@
       </table>
     </div>
 
+  </section>
+
+  <section class="as-view" id="as-transfer" data-admin-only hidden>
+    <h2>Balance Transfer</h2>
+    <p>ADMIN only. Transfer an associate’s entire current balance to the other associate for the same vehicle.</p>
     <section class="as-review-card" data-admin-only hidden style="margin-top:18px">
       <h3>Transfer All Associate Balance</h3>
       <p>ADMIN only. Transfers the selected associate's entire current positive balance to the other associate for the same vehicle. Total vehicle balance stays unchanged.</p>
@@ -68,7 +74,7 @@
         <thead><tr><th>Date</th><th>Vehicle</th><th>From</th><th>To</th><th>Amount</th><th>Remarks</th><th>Transferred By</th></tr></thead>
         <tbody id="asTransferHistoryRows"><tr><td colspan="7" class="as-empty-cell">No transfers yet.</td></tr></tbody>
       </table>
-    </div>
+
 
   </section>
 
