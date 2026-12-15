@@ -8,3 +8,5 @@
 .as-form-actions .as-action{margin:0}
 .as-empty-cell{padding:24px!important;text-align:center;color:#8793a2!important;font-weight:500!important}
 .as-warning[hidden],.as-review-warning[hidden],.as-save-notice[hidden]{display:none!important}
+
+.as-form .wide{grid-column:1/-1}
