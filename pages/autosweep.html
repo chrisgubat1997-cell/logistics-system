@@ -15,6 +15,7 @@
     <button data-tab="vehicles" type="button">Vehicle Management</button>
     <button data-tab="balances" type="button">Associate Balances</button>
     <button data-tab="history" type="button">SOA History</button>
+    <button data-tab="adjustment" data-admin-only hidden type="button">Balance Adjustment</button>
   </nav>
 
   <section class="as-view active" id="as-overview">
@@ -119,7 +120,7 @@
     <p>Credits, debits / toll usage, and net balance per associate and vehicle. Shared transactions are split 50/50.</p>
     <div class="as-table-wrap">
       <table>
-        <thead><tr><th>Associate</th><th>Vehicle</th><th>Assigned Credits</th><th>Assigned Debits / Usage</th><th>Net Balance</th><th>Status</th></tr></thead>
+        <thead><tr><th>Associate</th><th>Vehicle</th><th>Opening Balance</th><th>New Credits</th><th>New Debits / Usage</th><th>Current Balance</th><th>Status</th></tr></thead>
         <tbody id="asBalanceRows"><tr><td colspan="6" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
     </div>
@@ -133,6 +134,40 @@
         <thead><tr><th>Plate Number</th><th>Tag Number</th><th>Period</th><th>Previous Balance</th><th>Total Load</th><th>Total Usage</th><th>Total Adjustment</th><th>Ending Balance</th><th>Transactions</th></tr></thead>
         <tbody id="asHistoryRows"><tr><td colspan="9" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
+    </div>
+  </section>
+
+  <section class="as-view" id="as-adjustment" data-admin-only hidden>
+    <h2>Manual Balance Adjustment</h2>
+    <p>Set the current opening balance for a vehicle and assign it to an associate. ADMIN accounts only.</p>
+    <form class="as-form" id="asBalanceAdjustmentForm">
+      <label>Vehicle / Plate Number
+        <select id="asAdjustmentVehicle" required><option value="">Select active vehicle</option></select>
+      </label>
+      <label>Opening Balance (₱)
+        <input id="asAdjustmentAmount" type="number" step="0.01" placeholder="e.g. 453.00" required>
+      </label>
+      <label>Assign Balance To
+        <select id="asAdjustmentAssignment" required>
+          <option value="ASSOCIATE_1">Associate 1</option>
+          <option value="ASSOCIATE_2">Associate 2</option>
+          <option value="SHARED">Shared (50/50)</option>
+        </select>
+      </label>
+      <label>Balance As Of Date
+        <input id="asAdjustmentDate" type="date" required>
+      </label>
+      <label class="wide">Remarks
+        <input id="asAdjustmentRemarks" type="text" maxlength="500" placeholder="e.g. Actual Autosweep balance before monitoring" required>
+      </label>
+      <div class="as-form-actions wide">
+        <button class="as-action" id="asSaveBalanceAdjustment" type="submit">Save Opening Balance</button>
+        <span class="as-muted" id="asAdjustmentMessage"></span>
+      </div>
+    </form>
+    <div class="as-note">
+      <b>Important — transaction cutoff</b>
+      <p>All saved transactions dated on or before the selected date are treated as already included in this opening balance. Only transactions dated after this date will be added or deducted. A new adjustment replaces the previous opening balance for that vehicle from its effective date onward.</p>
     </div>
   </section>
 
