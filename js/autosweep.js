@@ -304,8 +304,8 @@
     const rows = [];
     vehicles.forEach(vehicle => {
       const byAssociate = {
-        a1: { credit: 0, debit: 0, opening: Number(vehicle.openingAssociate1) || 0 },
-        a2: { credit: 0, debit: 0, opening: Number(vehicle.openingAssociate2) || 0 }
+        a1: { credit: 0, debit: 0, transfer: 0, opening: Number(vehicle.openingAssociate1) || 0 },
+        a2: { credit: 0, debit: 0, transfer: 0, opening: Number(vehicle.openingAssociate2) || 0 }
       };
       transactions.forEach(transaction => {
         if (String(transaction.tagNumber) !== String(vehicle.tagNumber)) return;
@@ -320,22 +320,35 @@
         else byAssociate.a2.debit += Math.abs(share2);
       });
 
+      (data.transfers || []).forEach(transfer => {
+        if (String(transfer.tagNumber) !== String(vehicle.tagNumber)) return;
+        const amount = Number(transfer.amount) || 0;
+        if (transfer.fromAssociate === 'ASSOCIATE_1') {
+          byAssociate.a1.transfer -= amount;
+          byAssociate.a2.transfer += amount;
+        } else if (transfer.fromAssociate === 'ASSOCIATE_2') {
+          byAssociate.a2.transfer -= amount;
+          byAssociate.a1.transfer += amount;
+        }
+      });
+
       [
         { name: 'Associate 1', values: byAssociate.a1 },
         { name: 'Associate 2', values: byAssociate.a2 }
       ].forEach(item => {
-        const net = item.values.opening + item.values.credit - item.values.debit;
+        const net = item.values.opening + item.values.credit - item.values.debit + item.values.transfer;
         rows.push('<tr><td>' + item.name + '</td><td>' + esc(vehicle.plateNumber) + '</td>' +
           '<td>' + money(item.values.opening) + '</td>' +
           '<td class="positive">' + money(item.values.credit) + '</td>' +
           '<td class="negative">' + money(-item.values.debit) + '</td>' +
+          '<td class="' + (item.values.transfer < 0 ? 'negative' : 'positive') + '">' + money(item.values.transfer) + '</td>' +
           '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + money(net) + '</td>' +
           '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + (net < 0 ? 'Negative' : 'Positive') + '</td></tr>');
       });
     });
     document.getElementById('asBalanceRows').innerHTML = rows.length
       ? rows.join('')
-      : '<tr><td colspan="7" class="as-empty-cell">No associate balances yet.</td></tr>';
+      : '<tr><td colspan="8" class="as-empty-cell">No associate balances yet.</td></tr>';
 
     const transferRows = data.transfers || [];
     const history = document.getElementById('asTransferHistoryRows');
