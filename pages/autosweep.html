@@ -13,7 +13,6 @@
     <button class="active" data-tab="overview" type="button">Overview</button>
     <button data-tab="upload" type="button">SOA Upload</button>
     <button data-tab="vehicles" data-admin-only hidden type="button">Vehicle Management</button>
-    <button data-tab="balances" type="button">Associate Balances</button>
     <button data-tab="history" type="button">SOA History</button>
     <button data-tab="adjustment" data-admin-only hidden type="button">Balance Adjustment</button>
   </nav>
@@ -34,6 +33,43 @@
         <tbody id="asVehicles"><tr><td colspan="7" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
     </div>
+
+    <section class="as-review-card" data-admin-only hidden style="margin-top:18px">
+      <h3>Transfer All Associate Balance</h3>
+      <p>ADMIN only. Transfers the selected associate's entire current positive balance to the other associate for the same vehicle. Total vehicle balance stays unchanged.</p>
+      <form class="as-form" id="asBalanceTransferForm">
+        <label>Vehicle / Tag Number
+          <select id="asTransferVehicle" required><option value="">Select active vehicle</option></select>
+        </label>
+        <label>Transfer From
+          <select id="asTransferFrom" required>
+            <option value="ASSOCIATE_2">Associate 2</option>
+            <option value="ASSOCIATE_1">Associate 1</option>
+          </select>
+        </label>
+        <label>Transfer To
+          <input id="asTransferTo" value="ASSOCIATE 1" readonly>
+        </label>
+        <label>Full Balance to Transfer
+          <input id="asTransferAmount" value="₱0.00" readonly>
+        </label>
+        <label class="wide">Remarks (optional)
+          <input id="asTransferRemarks" maxlength="500" placeholder="Reason for balance transfer">
+        </label>
+        <div class="as-form-actions wide">
+          <button class="as-action" id="asTransferAllButton" type="submit">Transfer Full Balance</button>
+          <span class="as-muted" id="asTransferMessage"></span>
+        </div>
+      </form>
+    </section>
+    <div class="as-table-wrap" data-admin-only hidden style="margin-top:18px">
+      <h3>Balance Transfer History</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Vehicle</th><th>From</th><th>To</th><th>Amount</th><th>Remarks</th><th>Transferred By</th></tr></thead>
+        <tbody id="asTransferHistoryRows"><tr><td colspan="7" class="as-empty-cell">No transfers yet.</td></tr></tbody>
+      </table>
+    </div>
+
   </section>
 
   <section class="as-view" id="as-upload">
@@ -115,52 +151,6 @@
       <table>
         <thead><tr><th>Plate Number</th><th>Autosweep Tag Number</th><th>Status</th></tr></thead>
         <tbody id="asVehicleRows"><tr><td colspan="3" class="as-empty-cell">Loading database records…</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="as-view" id="as-balances">
-    <h2>Associate Balances</h2>
-    <p>Credits, debits / toll usage, and net balance per associate and vehicle. Shared transactions are split 50/50.</p>
-    <div class="as-table-wrap">
-      <table>
-        <thead><tr><th>Plate Number</th><th>Tag Number</th><th>Associate 1 Balance</th><th>Associate 2 Balance</th><th>Total Vehicle Balance</th><th>Last SOA Period</th><th>Vehicle Status</th></tr></thead>
-        <tbody id="asBalanceRows"><tr><td colspan="7" class="as-empty-cell">Loading database records…</td></tr></tbody>
-      </table>
-    </div>
-    <section class="as-review-card" data-admin-only hidden style="margin-top:18px">
-      <h3>Transfer All Associate Balance</h3>
-      <p>ADMIN only. Transfers the selected associate's entire current positive balance to the other associate for the same vehicle. Total vehicle balance stays unchanged.</p>
-      <form class="as-form" id="asBalanceTransferForm">
-        <label>Vehicle / Tag Number
-          <select id="asTransferVehicle" required><option value="">Select active vehicle</option></select>
-        </label>
-        <label>Transfer From
-          <select id="asTransferFrom" required>
-            <option value="ASSOCIATE_2">Associate 2</option>
-            <option value="ASSOCIATE_1">Associate 1</option>
-          </select>
-        </label>
-        <label>Transfer To
-          <input id="asTransferTo" value="ASSOCIATE 1" readonly>
-        </label>
-        <label>Full Balance to Transfer
-          <input id="asTransferAmount" value="₱0.00" readonly>
-        </label>
-        <label class="wide">Remarks (optional)
-          <input id="asTransferRemarks" maxlength="500" placeholder="Reason for balance transfer">
-        </label>
-        <div class="as-form-actions wide">
-          <button class="as-action" id="asTransferAllButton" type="submit">Transfer Full Balance</button>
-          <span class="as-muted" id="asTransferMessage"></span>
-        </div>
-      </form>
-    </section>
-    <div class="as-table-wrap" data-admin-only hidden style="margin-top:18px">
-      <h3>Balance Transfer History</h3>
-      <table>
-        <thead><tr><th>Date</th><th>Vehicle</th><th>From</th><th>To</th><th>Amount</th><th>Remarks</th><th>Transferred By</th></tr></thead>
-        <tbody id="asTransferHistoryRows"><tr><td colspan="7" class="as-empty-cell">No transfers yet.</td></tr></tbody>
       </table>
     </div>
   </section>
