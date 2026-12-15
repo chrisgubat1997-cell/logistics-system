@@ -39,10 +39,13 @@
         try {
             const saved = JSON.parse(localStorage.getItem("logitechUser") || "{}");
             const account = saved.account || saved.user || saved.profile || saved;
-            return String(
+            const actualRole = String(
                 account.role || account.ROLE || account.accountType ||
                 account.account_type || account.accounttype || account.type || ""
             ).trim().toUpperCase();
+            return actualRole === 'ADMIN' && typeof window.logitechGetEffectiveRole === 'function'
+                ? window.logitechGetEffectiveRole()
+                : actualRole;
         } catch (error) {
             return "";
         }
@@ -189,6 +192,7 @@
     const observer = new MutationObserver(scheduleApply);
     observer.observe(document.documentElement, { childList: true, subtree: true });
     window.addEventListener("storage", scheduleApply);
+    window.addEventListener("logitech:role-preview-changed", scheduleApply);
     window.addEventListener("pageshow", scheduleApply);
     window.addEventListener("focus", scheduleApply);
     scheduleApply();
