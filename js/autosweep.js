@@ -401,8 +401,12 @@
     const total = rows.length;
     const button = document.getElementById('asConfirmReview');
     const status = document.getElementById('asAssignmentStatus');
-    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.';
-    if (button) button.disabled = !total || assigned !== total || !extractedSOA ||
+    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.' + (loadAmount > 0 ? (loadAssigned ? ' • Load assigned.' : ' • Assign the SOA load.') : '');
+    const loadAmount = extractedSOA ? Number(extractedSOA.totalLoad) || 0 : 0;
+    const loadSelect = document.getElementById('asLoadAssignment');
+    const loadAssigned = loadAmount <= 0 || !!(loadSelect && loadSelect.value);
+    const hasAllocatableValue = total > 0 || loadAmount > 0;
+    if (button) button.disabled = !hasAllocatableValue || assigned !== total || !loadAssigned || !extractedSOA ||
       !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.computedEndingBalance == null;
   }
 
@@ -485,7 +489,7 @@
       ? data.vehicle.plate : 'Select a Tag Number to display its plate.';
     document.getElementById('asDetectedBalance').textContent =
       data.endingBalance == null ? 'Not detected' : money(data.endingBalance);
-    document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions';
+    document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions' + ((Number(data.totalLoad) || 0) > 0 ? ' • Load ' + money(data.totalLoad) : '');
 
     updateReviewSummary(data);
 
@@ -497,7 +501,7 @@
     if (data.computedEndingBalance != null && data.endingBalance != null && Math.abs(data.computedEndingBalance - Number(data.endingBalance)) > 0.01) {
       warnings.push('Computed ending balance (' + money(data.computedEndingBalance) + ') differs from the PDF ending balance (' + money(data.endingBalance) + '). The system-computed value will be saved.');
     }
-    if (!data.transactions.length) warnings.push('No transaction rows were extracted. Scanned PDFs may require OCR.');
+    if (!data.transactions.length && !(Number(data.totalLoad) > 0)) warnings.push('No transaction rows or load amount were extracted.');
     if (data.totalUsage != null) {
       const extractedUsage = Math.abs(data.transactions.filter(item => /TOLL|USAGE/i.test(item.type))
         .reduce((sum, item) => sum + Number(item.amount || 0), 0));
@@ -650,6 +654,9 @@
       }
     });
 
+    const loadSelect = document.getElementById('asLoadAssignment');
+    if (loadSelect) loadSelect.addEventListener('change', updateReviewState);
+
     document.getElementById('asConfirmReview').addEventListener('click', async () => {
       if (!extractedSOA) return;
       const notice = document.getElementById('asSaveNotice');
@@ -674,6 +681,7 @@
           periodEnd: dates[1],
           previousBalance: extractedSOA.systemPreviousBalance,
           totalLoad: extractedSOA.totalLoad ?? 0,
+          loadAssignment: document.getElementById('asLoadAssignment').value,
           totalUsage: extractedSOA.totalUsage ?? 0,
           totalAdjustment: extractedSOA.totalAdjustment ?? 0,
           endingBalance: extractedSOA.computedEndingBalance,
