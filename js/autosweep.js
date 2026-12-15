@@ -402,7 +402,7 @@
 
   function renderReview(data) {
     const matchedSystemVehicle = (autosweepData.vehicles || []).find(vehicle =>
-      String(vehicle.tagNumber).replace(/\\s/g, '') === String(data.tag || '').replace(/\\s/g, '') &&
+      String(vehicle.tagNumber).replace(/\s/g, '') === String(data.tag || '').replace(/\s/g, '') &&
       String(vehicle.status || '').toUpperCase() === 'ACTIVE');
     data.systemPreviousBalance = matchedSystemVehicle && matchedSystemVehicle.systemBalance != null
       ? Number(matchedSystemVehicle.systemBalance) : null;
