@@ -30,6 +30,12 @@ const CONFIG = {
 
   DEMO_GREENLIGHT_DATABASE_SPREADSHEET_ID: "",
 
+  // Shared Autosweep database. LIVE is enabled; DEMO remains isolated until configured.
+  AUTOSWEEP_SHARED_DATABASE_SPREADSHEET_ID:
+    "1rrszJ0-C-sAcYlExWcpKzVgxUEun2GMZ-Fc8IYzkQ9M",
+
+  DEMO_AUTOSWEEP_SHARED_DATABASE_SPREADSHEET_ID: "",
+
 
   // =======================================================
   // MAIN DRIVE FOLDER
