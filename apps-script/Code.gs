@@ -288,6 +288,7 @@ case "deleteFleetRecord":
     case "autosweepSaveVehicle":
     case "autosweepSaveSOA":
     case "autosweepSaveBalanceAdjustment":
+    case "autosweepSaveBalanceTransfer":
     case "autosweepGetData":
       return handleAutosweepAction_(action, payload);
 
