@@ -441,10 +441,10 @@
 
     // The printout is scoped to the company/account currently selected by the logged-in user.
     const account = getAccount();
-    const activeCompany = canonicalCompany(
-      account.activeCompany || account.company || account.companyCode ||
-      account.companyName || account.selectedCompany || autosweepData.company || ''
-    );
+    const activeCompany = [
+      account.activeCompany, account.selectedCompany, account.company,
+      account.companyCode, account.companyName, autosweepData.company
+    ].map(canonicalCompany).find(value => value === 'GREENMETAL' || value === 'GREENLIGHT') || '';
     if (!['GREENMETAL', 'GREENLIGHT'].includes(activeCompany)) {
       window.alert('Please select GEMCOR or GPI as your active company before printing this liquidation attachment.');
       return;
