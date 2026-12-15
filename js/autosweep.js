@@ -76,11 +76,16 @@
 
   function getMappings() {
     const map = {};
-    document.querySelectorAll('#asVehicleRows tr[data-as-vehicle-row]').forEach(tr => {
-      const tag = String(tr.dataset.tag || '').replace(/\s/g, '');
-      const plate = tr.dataset.plate || '';
-      const company = tr.dataset.company || '';
-      if (/^\d{5,}$/.test(tag) && plate) map[tag] = { plate: plate, company: company };
+    // Use the live vehicle records returned by autosweepGetData, not rendered table rows.
+    // This avoids a timing/DOM dependency when the PDF is parsed.
+    (autosweepData.vehicles || []).forEach(vehicle => {
+      const tag = String(vehicle.tagNumber || '').replace(/\s/g, '');
+      const plate = String(vehicle.plateNumber || '').trim();
+      const company = String(vehicle.company || '').trim();
+      const status = String(vehicle.status || '').trim().toUpperCase();
+      if (/^\d{5,}$/.test(tag) && plate && status === 'ACTIVE') {
+        map[tag] = { plate: plate, company: company };
+      }
     });
     return map;
   }
@@ -120,7 +125,8 @@
     const accountNo = text.match(/Account\s*Number\s*:\s*(\d+)/i);
     const mappings = getMappings();
     const company = companyFromName(account && account[1]);
-    const match = tag ? mappings[tag[1]] : null;
+    const normalizedTag = tag ? String(tag[1]).replace(/\D/g, '') : '';
+    const match = normalizedTag ? mappings[normalizedTag] : null;
     const vehicle = match && (!company || canonicalCompany(match.company) === canonicalCompany(company)) ? match : null;
     const transactions = [];
     let reference = '';
