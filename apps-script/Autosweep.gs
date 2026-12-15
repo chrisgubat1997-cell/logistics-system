@@ -21,6 +21,10 @@ var AUTOSWEEP_SHEETS_ = {
   adjustments: {
     name: "AUTOSWEEP_BALANCE_ADJUSTMENTS",
     headers: ["ADJUSTMENT_ID","TAG_NUMBER","PLATE_NUMBER","EFFECTIVE_DATE","ASSIGNMENT","ASSOCIATE_1_AMOUNT","ASSOCIATE_2_AMOUNT","REMARKS","CREATED_BY","CREATED_AT"]
+  },
+  transfers: {
+    name: "AUTOSWEEP_BALANCE_TRANSFERS",
+    headers: ["TRANSFER_ID","TAG_NUMBER","PLATE_NUMBER","FROM_ASSOCIATE","TO_ASSOCIATE","AMOUNT","REMARKS","TRANSFERRED_BY","CREATED_AT"]
   }
 };
 
@@ -379,6 +383,44 @@ function autosweepSaveBalanceAdjustmentApi_(payload) {
   };
 }
 
+function autosweepSaveBalanceTransferApi_(payload) {
+  var account = authorizeRole_(payload, ["ADMIN"]);
+  var sheets = autosweepRequireSheets_();
+  var tag = autosweepText_(payload.tagNumber, "Autosweep tag number", 40).replace(/\\s/g, "");
+  var from = String(payload.fromAssociate || "").trim().toUpperCase();
+  var to = String(payload.toAssociate || "").trim().toUpperCase();
+  if (!((from === "ASSOCIATE_1" && to === "ASSOCIATE_2") || (from === "ASSOCIATE_2" && to === "ASSOCIATE_1"))) {
+    throw new Error("Select two different valid associates.");
+  }
+  var amount = Math.abs(autosweepMoney_(payload.amount, "transfer amount"));
+  if (amount <= 0) throw new Error("Transfer amount must be greater than zero.");
+  var remarks = String(payload.remarks || "").trim().slice(0, 500);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var current = autosweepGetDataApi_(payload);
+    var vehicle = (current.vehicles || []).filter(function(item) {
+      return String(item.tagNumber).replace(/\\s/g, "") === tag && String(item.status).toUpperCase() === "ACTIVE";
+    })[0];
+    if (!vehicle) throw new Error("No active vehicle was found for Tag Number " + tag + ".");
+    var sourceBalance = from === "ASSOCIATE_1" ? Number(vehicle.associate1Net) || 0 : Number(vehicle.associate2Net) || 0;
+    if (sourceBalance <= 0) throw new Error("The selected associate has no positive balance to transfer.");
+    if (Math.abs(sourceBalance - amount) > 0.01) {
+      throw new Error("Balance changed or amount mismatch. Current source balance is ₱" + sourceBalance.toFixed(2) + ". Refresh and try again.");
+    }
+    sheets.transfers.appendRow([
+      Utilities.getUuid(), tag, vehicle.plateNumber, from, to, amount, remarks,
+      account.username, new Date()
+    ]);
+    return {
+      success: true, tagNumber: tag, plateNumber: vehicle.plateNumber,
+      fromAssociate: from, toAssociate: to, amount: amount, savedBy: account.username
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function autosweepGetDataApi_(payload) {
   authorizeRole_(payload, ["ADMIN", "LOGISTICS"]);
   var company = autosweepActiveCompany_();
@@ -388,6 +430,7 @@ function autosweepGetDataApi_(payload) {
   var soas = autosweepRows_(sheets.soa);
   var transactions = autosweepRows_(sheets.transactions);
   var adjustments = autosweepRows_(sheets.adjustments);
+  var transfers = autosweepRows_(sheets.transfers);
 
   var latestByTag = {};
   soas.forEach(function(row) {
@@ -424,6 +467,19 @@ function autosweepGetDataApi_(payload) {
       balancesByVehicle[key].associate1 += Number(row[12]) || 0;
       balancesByVehicle[key].associate2 += Number(row[13]) || 0;
     } else balancesByVehicle[key].unassigned += Number(row[10]) || 0;
+  });
+
+  transfers.forEach(function(row) {
+    var key = String(row[1]);
+    if (!balancesByVehicle[key]) balancesByVehicle[key] = { associate1: 0, associate2: 0, unassigned: 0 };
+    var amount = Number(row[5]) || 0;
+    if (String(row[3]) === "ASSOCIATE_1" && String(row[4]) === "ASSOCIATE_2") {
+      balancesByVehicle[key].associate1 -= amount;
+      balancesByVehicle[key].associate2 += amount;
+    } else if (String(row[3]) === "ASSOCIATE_2" && String(row[4]) === "ASSOCIATE_1") {
+      balancesByVehicle[key].associate2 -= amount;
+      balancesByVehicle[key].associate1 += amount;
+    }
   });
 
   return {
@@ -469,6 +525,13 @@ function autosweepGetDataApi_(payload) {
         type: row[8], details: row[9], amount: row[10], assignment: row[11],
         associate1Share: row[12], associate2Share: row[13]
       };
+    }),
+    transfers: transfers.map(function(row) {
+      return {
+        transferId: row[0], tagNumber: row[1], plateNumber: row[2],
+        fromAssociate: row[3], toAssociate: row[4], amount: row[5],
+        remarks: row[6], transferredBy: row[7], createdAt: row[8]
+      };
     })
   };
 }
@@ -480,6 +543,7 @@ function handleAutosweepAction_(action, payload) {
     if (action === "autosweepSaveVehicle") return autosweepSaveVehicleApi_(payload);
     if (action === "autosweepSaveSOA") return autosweepSaveSOAApi_(payload);
     if (action === "autosweepSaveBalanceAdjustment") return autosweepSaveBalanceAdjustmentApi_(payload);
+    if (action === "autosweepSaveBalanceTransfer") return autosweepSaveBalanceTransferApi_(payload);
     if (action === "autosweepGetData") return autosweepGetDataApi_(payload);
     return { success: false, error: "Unknown Autosweep action: " + action };
   } catch (error) {
