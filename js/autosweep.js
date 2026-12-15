@@ -402,23 +402,7 @@
       !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.computedEndingBalance == null;
   }
 
-  function renderReview(data) {
-    const matchedSystemVehicle = (autosweepData.vehicles || []).find(vehicle =>
-      String(vehicle.tagNumber).replace(/\s/g, '') === String(data.tag || '').replace(/\s/g, '') &&
-      String(vehicle.status || '').toUpperCase() === 'ACTIVE');
-    data.systemPreviousBalance = matchedSystemVehicle && matchedSystemVehicle.systemBalance != null
-      ? Number(matchedSystemVehicle.systemBalance) : null;
-    data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
-      data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
-    ) * 100) / 100;
-    document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
-    document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
-    document.getElementById('asDetectedVehicle').textContent = data.vehicle
-      ? data.vehicle.plate : 'No matching vehicle — add this Tag Number in Vehicle Management.';
-    document.getElementById('asDetectedBalance').textContent =
-      data.endingBalance == null ? 'Not detected' : money(data.endingBalance);
-    document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions';
-
+  function updateReviewSummary(data) {
     const summary = [
       ['Account Number', data.accountNumber || '—'],
       ['Previous Balance (System)', data.systemPreviousBalance == null ? 'No system balance' : money(data.systemPreviousBalance)],
@@ -430,11 +414,62 @@
     document.getElementById('asSummaryGrid').innerHTML = summary.map(item =>
       '<div><small>' + esc(item[0]) + '</small><b>' + esc(item[1]) + '</b></div>'
     ).join('');
+  }
+
+  function renderReview(data) {
+    const activeVehicles = (autosweepData.vehicles || []).filter(vehicle =>
+      String(vehicle.status || '').toUpperCase() === 'ACTIVE');
+    const matchedSystemVehicle = activeVehicles.find(vehicle =>
+      String(vehicle.tagNumber).replace(/\s/g, '') === String(data.tag || '').replace(/\s/g, ''));
+    const manualWrap = document.getElementById('asManualVehicleWrap');
+    const manualSelect = document.getElementById('asManualVehicle');
+    if (manualSelect) {
+      manualSelect.innerHTML = '<option value="">Select registered plate</option>' + activeVehicles.map(vehicle =>
+        '<option value="' + esc(vehicle.plateNumber) + '">' + esc(vehicle.plateNumber) + ' — Tag ' + esc(vehicle.tagNumber) + '</option>'
+      ).join('');
+      manualSelect.value = '';
+      manualSelect.onchange = () => {
+        const selected = activeVehicles.find(vehicle => String(vehicle.plateNumber) === manualSelect.value);
+        data.selectedPlateNumber = selected ? selected.plateNumber : '';
+        data.selectedVehicle = selected || null;
+        data.vehicle = selected ? { plate: selected.plateNumber } : null;
+        data.systemPreviousBalance = selected && selected.systemBalance != null ? Number(selected.systemBalance) : null;
+        data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
+          data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
+        ) * 100) / 100;
+        document.getElementById('asDetectedVehicle').textContent = selected ? selected.plateNumber + ' (Manual selection)' : 'Please select a registered plate.';
+        updateReviewSummary(data);
+        updateReviewState();
+      };
+    }
+    if (manualWrap) manualWrap.hidden = !!matchedSystemVehicle;
+    if (matchedSystemVehicle) {
+      data.selectedPlateNumber = matchedSystemVehicle.plateNumber;
+      data.selectedVehicle = matchedSystemVehicle;
+    } else {
+      data.selectedPlateNumber = '';
+      data.selectedVehicle = null;
+    }
+    const balanceVehicle = matchedSystemVehicle || null;
+    data.systemPreviousBalance = balanceVehicle && balanceVehicle.systemBalance != null
+      ? Number(balanceVehicle.systemBalance) : null;
+    data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
+      data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
+    ) * 100) / 100;
+    document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
+    document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
+    document.getElementById('asDetectedVehicle').textContent = data.vehicle
+      ? data.vehicle.plate : 'No automatic match — select a registered plate below.';
+    document.getElementById('asDetectedBalance').textContent =
+      data.endingBalance == null ? 'Not detected' : money(data.endingBalance);
+    document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions';
+
+    updateReviewSummary(data);
 
     const warnings = [];
     if (!data.period) warnings.push('Statement period was not detected.');
     if (!data.tag) warnings.push('Autosweep Tag Number was not detected.');
-    if (!data.vehicle) warnings.push('No active vehicle mapping matched this Tag Number.');
+    if (!data.vehicle) warnings.push('Select the correct registered plate manually before saving.');
     if (data.systemPreviousBalance == null) warnings.push('No existing system balance was found for this vehicle. Ask ADMIN to set an opening balance first. The PDF Previous Balance will be ignored.');
     if (data.computedEndingBalance != null && data.endingBalance != null && Math.abs(data.computedEndingBalance - Number(data.endingBalance)) > 0.01) {
       warnings.push('Computed ending balance (' + money(data.computedEndingBalance) + ') differs from the PDF ending balance (' + money(data.endingBalance) + '). The system-computed value will be saved.');
@@ -597,7 +632,7 @@
       const notice = document.getElementById('asSaveNotice');
       const button = document.getElementById('asConfirmReview');
       const dates = (extractedSOA.period || '').split(' - ');
-      if (dates.length !== 2 || extractedSOA.computedEndingBalance == null || extractedSOA.systemPreviousBalance == null || !extractedSOA.vehicle) {
+      if (dates.length !== 2 || extractedSOA.computedEndingBalance == null || extractedSOA.systemPreviousBalance == null || !extractedSOA.vehicle || !extractedSOA.selectedPlateNumber) {
         notice.hidden = false;
         notice.textContent = 'Cannot save: verify the statement period, ending balance, and active Tag Number to Plate mapping.';
         return;
@@ -611,6 +646,7 @@
           accountName: extractedSOA.accountName,
           accountNumber: extractedSOA.accountNumber,
           tagNumber: extractedSOA.tag,
+          plateNumber: extractedSOA.selectedPlateNumber,
           periodStart: dates[0],
           periodEnd: dates[1],
           previousBalance: extractedSOA.systemPreviousBalance,
