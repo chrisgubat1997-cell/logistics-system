@@ -508,8 +508,7 @@
       '<div class="section-title">Itemized Expense Transactions</div><table><thead><tr><th style="width:19%">Date / Time</th><th style="width:20%">Reference</th><th style="width:22%">Transaction</th><th style="width:23%">Details</th><th class="num" style="width:16%">Expense</th></tr></thead><tbody>' +
       (rows || '<tr><td class="empty" colspan="5">No expense transactions recorded for the currently selected account.</td></tr>') +
       (rows ? '<tr class="total-row"><td colspan="4">TOTAL EXPENSE</td><td class="num">' + money(totalExpense) + '</td></tr>' : '') +
-      '</tbody></table><div class="signatures"><div>Prepared by</div><div>Checked by</div><div>Received by</div></div>' +
-      '<div class="footer">Generated from LOGIS-TECH SYSTEM • SOA ID: ' + esc(soa.soaId) + '</div>' +
+      '</tbody></table>' +
       '<script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script></body></html>');
     popup.document.close();
   }
