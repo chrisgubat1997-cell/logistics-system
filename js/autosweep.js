@@ -401,12 +401,9 @@
     const total = rows.length;
     const button = document.getElementById('asConfirmReview');
     const status = document.getElementById('asAssignmentStatus');
-    const loadAmount = extractedSOA ? Number(extractedSOA.totalLoad) || 0 : 0;
-    const loadSelect = document.getElementById('asLoadAssignment');
-    const loadAssigned = loadAmount <= 0 || !!(loadSelect && loadSelect.value);
-    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.' + (loadAmount > 0 ? (loadAssigned ? ' • Load assigned.' : ' • Assign the SOA load.') : '');
-    const hasAllocatableValue = total > 0 || loadAmount > 0;
-    if (button) button.disabled = !hasAllocatableValue || assigned !== total || !loadAssigned || !extractedSOA ||
+    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.';
+    const hasAllocatableValue = total > 0;
+    if (button) button.disabled = !hasAllocatableValue || assigned !== total || !extractedSOA ||
       !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.computedEndingBalance == null;
   }
 
@@ -425,10 +422,23 @@
   }
 
   function renderReview(data) {
-    data.transactions = (data.transactions || []).filter(transaction =>
-      !/REPLENISHMENT|LOAD\s*\/\s*TOP.?UP/i.test(String(transaction.type || '')));
-    const loadSelect = document.getElementById('asLoadAssignment');
-    if (loadSelect) loadSelect.value = '';
+    data.transactions = Array.isArray(data.transactions) ? data.transactions.slice() : [];
+    // Keep every extracted SOA entry visible for row-by-row associate assignment.
+    // If the PDF reports a total load but has no itemized replenishment rows,
+    // add one review row so the credit can still be assigned individually.
+    const hasLoadRows = data.transactions.some(transaction =>
+      /REPLENISHMENT|LOAD\s*\/\s*TOP.?UP/i.test(String(transaction.type || '')));
+    if ((Number(data.totalLoad) || 0) > 0 && !hasLoadRows) {
+      data.transactions.push({
+        date: (data.period || '').split(' - ')[1] || '',
+        time: '',
+        reference: 'SOA TOTAL LOAD',
+        type: 'Load / Top-up',
+        details: 'SOA Total Load / Top-up',
+        amount: Math.abs(Number(data.totalLoad) || 0),
+        assignment: ''
+      });
+    }
     const activeVehicles = (autosweepData.vehicles || []).filter(vehicle =>
       String(vehicle.status || '').toUpperCase() === 'ACTIVE');
     const matchedSystemVehicle = activeVehicles.find(vehicle =>
@@ -658,9 +668,6 @@
       }
     });
 
-    const loadSelect = document.getElementById('asLoadAssignment');
-    if (loadSelect) loadSelect.addEventListener('change', updateReviewState);
-
     document.getElementById('asConfirmReview').addEventListener('click', async () => {
       if (!extractedSOA) return;
       const notice = document.getElementById('asSaveNotice');
@@ -685,7 +692,6 @@
           periodEnd: dates[1],
           previousBalance: extractedSOA.systemPreviousBalance,
           totalLoad: extractedSOA.totalLoad ?? 0,
-          loadAssignment: document.getElementById('asLoadAssignment').value,
           totalUsage: extractedSOA.totalUsage ?? 0,
           totalAdjustment: extractedSOA.totalAdjustment ?? 0,
           endingBalance: extractedSOA.computedEndingBalance,
