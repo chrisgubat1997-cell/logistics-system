@@ -128,6 +128,41 @@
         <tbody id="asBalanceRows"><tr><td colspan="7" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
     </div>
+    <section class="as-review-card" data-admin-only hidden style="margin-top:18px">
+      <h3>Transfer All Associate Balance</h3>
+      <p>ADMIN only. Transfers the selected associate's entire current positive balance to the other associate for the same vehicle. Total vehicle balance stays unchanged.</p>
+      <form class="as-form" id="asBalanceTransferForm">
+        <label>Vehicle / Tag Number
+          <select id="asTransferVehicle" required><option value="">Select active vehicle</option></select>
+        </label>
+        <label>Transfer From
+          <select id="asTransferFrom" required>
+            <option value="ASSOCIATE_2">Associate 2</option>
+            <option value="ASSOCIATE_1">Associate 1</option>
+          </select>
+        </label>
+        <label>Transfer To
+          <input id="asTransferTo" value="ASSOCIATE 1" readonly>
+        </label>
+        <label>Full Balance to Transfer
+          <input id="asTransferAmount" value="₱0.00" readonly>
+        </label>
+        <label class="wide">Remarks (optional)
+          <input id="asTransferRemarks" maxlength="500" placeholder="Reason for balance transfer">
+        </label>
+        <div class="as-form-actions wide">
+          <button class="as-action" id="asTransferAllButton" type="submit">Transfer Full Balance</button>
+          <span class="as-muted" id="asTransferMessage"></span>
+        </div>
+      </form>
+    </section>
+    <div class="as-table-wrap" data-admin-only hidden style="margin-top:18px">
+      <h3>Balance Transfer History</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Vehicle</th><th>From</th><th>To</th><th>Amount</th><th>Remarks</th><th>Transferred By</th></tr></thead>
+        <tbody id="asTransferHistoryRows"><tr><td colspan="7" class="as-empty-cell">No transfers yet.</td></tr></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="as-view" id="as-history">
