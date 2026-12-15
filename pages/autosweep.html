@@ -54,7 +54,11 @@
     <div class="as-detection">
       <div><small>STATEMENT PERIOD</small><b id="asDetectedPeriod">Waiting for SOA upload</b></div>
       <div><small>AUTOSWEEP TAG NUMBER</small><b id="asDetectedTag">Waiting for SOA upload</b></div>
-      <div><small>MATCHED VEHICLE / PLATE</small><b id="asDetectedVehicle">Will match using Vehicle Management</b></div>
+      <div><small>MATCHED VEHICLE / PLATE</small><b id="asDetectedVehicle">Will match using Vehicle Management</b>
+        <label id="asManualVehicleWrap" class="as-manual-vehicle" hidden>Select plate manually
+          <select id="asManualVehicle"><option value="">Select registered plate</option></select>
+        </label>
+      </div>
       <div><small>ENDING STATEMENT BALANCE</small><b id="asDetectedBalance">Waiting for SOA upload</b></div>
     </div>
 
@@ -79,8 +83,8 @@
     </section>
 
     <div class="as-note">
-      <b>Automatic vehicle matching</b>
-      <p>The Tag Number printed on the SOA is compared with the active Tag Number saved in Vehicle Management. If no match is found, add the mapping first.</p>
+      <b>Vehicle matching</b>
+      <p>The system first matches the SOA Tag Number automatically. If it cannot find a match, you may select the correct registered plate manually. The selected plate will be linked to the detected Tag Number when you save.</p>
     </div>
     <div class="as-note">
       <b>Assignment options per transaction</b>
