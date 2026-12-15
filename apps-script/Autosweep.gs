@@ -237,7 +237,7 @@ function autosweepSaveSOAApi_(payload) {
     // Previous Balance comes from the latest saved system balance for this Tag Number.
     var priorSoa = null;
     existingSoas.forEach(function(row) {
-      if (String(row[4]).replace(/\\s/g, "") === tag && (!priorSoa || String(row[7]) > String(priorSoa[7]))) priorSoa = row;
+      if (String(row[4]).replace(/\s/g, "") === tag && (!priorSoa || String(row[7]) > String(priorSoa[7]))) priorSoa = row;
     });
     var systemPreviousBalance = null;
     if (priorSoa) {
@@ -247,7 +247,7 @@ function autosweepSaveSOAApi_(payload) {
       var adjustmentRows = autosweepRows_(sheets.adjustments);
       var priorAdjustment = null;
       adjustmentRows.forEach(function(row) {
-        if (String(row[1]).replace(/\\s/g, "") === tag && (!priorAdjustment || String(row[3]) > String(priorAdjustment[3]))) priorAdjustment = row;
+        if (String(row[1]).replace(/\s/g, "") === tag && (!priorAdjustment || String(row[3]) > String(priorAdjustment[3]))) priorAdjustment = row;
       });
       if (priorAdjustment) systemPreviousBalance = (Number(priorAdjustment[5]) || 0) + (Number(priorAdjustment[6]) || 0);
     }
