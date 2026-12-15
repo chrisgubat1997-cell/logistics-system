@@ -361,7 +361,8 @@
       );
     });
 
-    document.getElementById('asBalanceRows').innerHTML = rows.length
+    const balanceRows = document.getElementById('asBalanceRows');
+    if (balanceRows) balanceRows.innerHTML = rows.length
       ? rows.join('')
       : '<tr><td colspan="7" class="as-empty-cell">No associate balances yet.</td></tr>';
 
