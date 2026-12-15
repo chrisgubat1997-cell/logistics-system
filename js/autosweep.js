@@ -781,6 +781,36 @@
       return;
     }
 
+    // Keep admin-only Autosweep controls in sync when an ADMIN previews another role.
+    window.addEventListener('logitech:role-preview-changed', () => {
+      const effectiveRole = getRole();
+      root.querySelectorAll('[data-admin-only]').forEach(element => {
+        element.hidden = effectiveRole !== 'ADMIN';
+      });
+      const allowed = ['ADMIN', 'LOGISTICS'].includes(effectiveRole);
+      root.querySelectorAll('button, input, select').forEach(control => {
+        if (!allowed) control.disabled = true;
+        else if (control.dataset.rolePreviewDisabled === 'true') {
+          control.disabled = false;
+          delete control.dataset.rolePreviewDisabled;
+        }
+      });
+      if (!allowed) {
+        root.querySelectorAll('button, input, select').forEach(control => {
+          if (!control.disabled) control.dataset.rolePreviewDisabled = 'true';
+          control.disabled = true;
+        });
+        const status = document.getElementById('asConnectionStatus');
+        if (status) {
+          status.textContent = 'Autosweep Monitoring is available to ADMIN and LOGISTICS accounts only.';
+          status.classList.add('negative');
+        }
+      } else {
+        const status = document.getElementById('asConnectionStatus');
+        if (status) status.classList.remove('negative');
+      }
+    });
+
     if (role === 'ADMIN') {
       const transferForm = document.getElementById('asBalanceTransferForm');
       transferForm.addEventListener('submit', async event => {
