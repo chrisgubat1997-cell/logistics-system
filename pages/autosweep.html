@@ -121,7 +121,7 @@
     <div class="as-table-wrap">
       <table>
         <thead><tr><th>Associate</th><th>Vehicle</th><th>Opening Balance</th><th>New Credits</th><th>New Debits / Usage</th><th>Current Balance</th><th>Status</th></tr></thead>
-        <tbody id="asBalanceRows"><tr><td colspan="6" class="as-empty-cell">Loading database records…</td></tr></tbody>
+        <tbody id="asBalanceRows"><tr><td colspan="7" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
     </div>
   </section>
@@ -171,5 +171,5 @@
     </div>
   </section>
 
-  <footer class="as-foot">Balance rule: associate net = assigned credits plus signed assigned debits / usage. Shared transactions are split 50/50. Actual vehicle balance remains the ending balance reported by Autosweep.</footer>
+  <footer class="as-foot">Balance rule: associate current balance = manual opening balance plus transactions dated after the opening balance date. Shared transactions are split 50/50. Actual vehicle balance remains the ending balance reported by Autosweep.</footer>
 </section>
