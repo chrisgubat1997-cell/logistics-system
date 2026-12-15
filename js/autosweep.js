@@ -335,21 +335,28 @@
       const a1 = associate.a1.opening + associate.a1.credit - associate.a1.debit + associate.a1.transfer;
       const a2 = associate.a2.opening + associate.a2.credit - associate.a2.debit + associate.a2.transfer;
       const total = a1 + a2;
-      const plate = esc(vehicle.plateNumber || 'Unassigned plate');
-      const tag = esc(vehicle.tagNumber || '');
+      const period = vehicle.periodStart && vehicle.periodEnd
+        ? formatDate(vehicle.periodStart) + ' – ' + formatDate(vehicle.periodEnd)
+        : 'No SOA yet';
+      const status = String(vehicle.status || 'UNKNOWN').toUpperCase();
+      const statusClass = status === 'ACTIVE' ? 'positive' : 'negative';
+
       rows.push(
         '<tr class="as-balance-vehicle-row">' +
-          '<td><div class="as-balance-vehicle"><strong>' + plate + '</strong><small>Tag: ' + tag + '</small></div></td>' +
+          '<td><strong class="as-balance-plate">' + esc(vehicle.plateNumber || 'Unassigned') + '</strong></td>' +
+          '<td><span class="as-balance-tag">' + esc(vehicle.tagNumber || '—') + '</span></td>' +
           '<td><span class="as-balance-amount ' + (a1 < 0 ? 'negative' : 'positive') + '">' + money(a1) + '</span></td>' +
           '<td><span class="as-balance-amount ' + (a2 < 0 ? 'negative' : 'positive') + '">' + money(a2) + '</span></td>' +
           '<td><span class="as-balance-total ' + (total < 0 ? 'negative' : 'positive') + '">' + money(total) + '</span></td>' +
+          '<td class="as-balance-period">' + esc(period) + '</td>' +
+          '<td><span class="as-vehicle-status ' + statusClass + '">' + esc(status) + '</span></td>' +
         '</tr>'
       );
     });
 
     document.getElementById('asBalanceRows').innerHTML = rows.length
       ? rows.join('')
-      : '<tr><td colspan="4" class="as-empty-cell">No associate balances yet.</td></tr>';
+      : '<tr><td colspan="7" class="as-empty-cell">No associate balances yet.</td></tr>';
 
     const transferRows = data.transfers || [];
     const history = document.getElementById('asTransferHistoryRows');
