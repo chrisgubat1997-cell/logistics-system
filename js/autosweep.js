@@ -382,12 +382,55 @@
   function renderHistory(data) {
     const soas = (data.soas || []).slice().sort((a, b) => String(b.periodEnd).localeCompare(String(a.periodEnd)));
     document.getElementById('asHistoryRows').innerHTML = soas.length
-      ? soas.map(soa => '<tr><td>' + esc(soa.plateNumber) + '</td><td>' + esc(soa.tagNumber) + '</td>' +
+      ? soas.map(soa => '<tr class="as-soa-history-row" data-as-soa-id="' + esc(soa.soaId) + '" tabindex="0" title="Double-click to view SOA summary"><td>' + esc(soa.plateNumber) + '</td><td>' + esc(soa.tagNumber) + '</td>' +
         '<td>' + esc(formatDate(soa.periodStart) + ' – ' + formatDate(soa.periodEnd)) + '</td>' +
         '<td>' + money(soa.previousBalance) + '</td><td>' + money(soa.totalLoad) + '</td>' +
         '<td>' + money(soa.totalUsage) + '</td><td>' + money(soa.totalAdjustment) + '</td>' +
         '<td>' + money(soa.endingBalance) + '</td><td>' + esc(soa.transactionCount) + '</td></tr>').join('')
       : '<tr><td colspan="9" class="as-empty-cell">No SOA records saved yet.</td></tr>';
+  }
+
+  function openSoaDetail(soaId) {
+    const soa = (autosweepData.soas || []).find(item => String(item.soaId) === String(soaId));
+    if (!soa) return;
+    const transactions = (autosweepData.transactions || []).filter(item => String(item.soaId) === String(soaId))
+      .sort((a, b) => (String(a.date) + String(a.time)).localeCompare(String(b.date) + String(b.time)));
+    const summary = [
+      ['Previous Balance', money(soa.previousBalance)],
+      ['Total Load / Top-up', money(soa.totalLoad)],
+      ['Total Usage', money(soa.totalUsage)],
+      ['Total Adjustment', money(soa.totalAdjustment)],
+      ['Ending Balance', money(soa.endingBalance)],
+      ['Transactions', String(soa.transactionCount ?? transactions.length)]
+    ];
+    document.getElementById('asSoaModalTitle').textContent = 'SOA Period Summary';
+    document.getElementById('asSoaModalSubtitle').textContent =
+      (soa.plateNumber || 'Unassigned') + ' • Tag ' + (soa.tagNumber || '—') + ' • ' +
+      formatDate(soa.periodStart) + ' – ' + formatDate(soa.periodEnd);
+    document.getElementById('asSoaModalSummary').innerHTML = summary.map(item =>
+      '<div><small>' + esc(item[0]) + '</small><b>' + esc(item[1]) + '</b></div>'
+    ).join('');
+    document.getElementById('asSoaModalMeta').innerHTML =
+      '<span>Account: ' + esc(soa.accountName || '—') + '</span><span>Account No.: ' + esc(soa.accountNumber || '—') +
+      '</span><span>Saved by: ' + esc(soa.createdBy || '—') + '</span><span>Saved: ' + esc(soa.createdAt ? new Date(soa.createdAt).toLocaleString('en-PH') : '—') + '</span>';
+    document.getElementById('asSoaModalTransactions').innerHTML = transactions.length
+      ? transactions.map(item => '<tr><td>' + esc(formatDate(item.date) + (item.time ? ' ' + item.time : '')) +
+        '</td><td>' + esc(item.reference || '—') + '</td><td>' + esc(item.type || '—') +
+        '</td><td>' + esc(item.details || '—') + '</td><td class="' + (Number(item.amount) < 0 ? 'negative' : 'positive') + '">' +
+        money(item.amount) + '</td><td>' + esc(String(item.assignment || 'UNASSIGNED').replace(/_/g, ' ')) + '</td></tr>').join('')
+      : '<tr><td colspan="6" class="as-empty-cell">No itemized transactions saved for this SOA.</td></tr>';
+    const modal = document.getElementById('asSoaDetailModal');
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('as-modal-open');
+  }
+
+  function closeSoaDetail() {
+    const modal = document.getElementById('asSoaDetailModal');
+    if (!modal) return;
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('as-modal-open');
   }
 
   function renderTransferOptions(data) {
@@ -612,6 +655,24 @@
       return;
     }
     root.dataset.ready = 'true';
+
+    const historyBody = document.getElementById('asHistoryRows');
+    if (historyBody) {
+      historyBody.addEventListener('dblclick', event => {
+        const row = event.target.closest('tr[data-as-soa-id]');
+        if (row) openSoaDetail(row.dataset.asSoaId);
+      });
+      historyBody.addEventListener('keydown', event => {
+        if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-as-soa-id]')) {
+          event.preventDefault();
+          openSoaDetail(event.target.dataset.asSoaId);
+        }
+      });
+    }
+    root.querySelectorAll('[data-as-soa-close]').forEach(button => button.addEventListener('click', closeSoaDetail));
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeSoaDetail();
+    });
 
     root.querySelectorAll('[data-tab]').forEach(button => {
       button.addEventListener('click', () => {
