@@ -199,7 +199,6 @@
       tag: tag ? tag[1] : '',
       accountName: account ? account[1].trim() : '',
       accountNumber: accountNo ? accountNo[1] : '',
-      company: company,
       vehicle: vehicle,
       previousBalance: valueAfter(text, 'Last Statement Balance'),
       totalLoad: totalLoadValue,
