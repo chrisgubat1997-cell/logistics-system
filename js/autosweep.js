@@ -330,11 +330,9 @@
 
   function renderAll(data) {
     autosweepData = data || { vehicles: [], soas: [], transactions: [] };
-    const label = document.getElementById('activeCompanyLabel');
     const company = String(autosweepData.company || '').toUpperCase();
     document.getElementById('asCompany').textContent =
       company === 'GREENLIGHT' ? 'GREENLIGHT / GPI' : 'GEMCOR';
-    if (label && company) label.textContent = company === 'GREENLIGHT' ? 'GREENLIGHT' : 'GEMCOR';
     renderVehicleManagement(autosweepData);
     renderOverview(autosweepData);
     renderBalances(autosweepData);
@@ -346,6 +344,26 @@
     renderAll(data);
     return data;
   }
+
+  window.refreshAutosweep = async function () {
+    const status = document.getElementById('asConnectionStatus');
+    try {
+      const data = await loadData();
+      if (status) {
+        status.textContent = 'Connected to ' + data.company + ' • ' + data.databaseEnvironment + ' database.';
+        status.classList.remove('negative');
+        status.classList.add('positive');
+      }
+      return data;
+    } catch (error) {
+      if (status) {
+        status.textContent = 'Database refresh failed: ' + error.message;
+        status.classList.remove('positive');
+        status.classList.add('negative');
+      }
+      throw error;
+    }
+  };
 
   function updateReviewState() {
     const rows = Array.from(document.querySelectorAll('#asReviewRows tr'));
@@ -419,7 +437,11 @@
 
   window.initializeAutosweep = function () {
     const root = document.querySelector('.autosweep-page');
-    if (!root || root.dataset.ready === 'true') return;
+    if (!root) return;
+    if (root.dataset.ready === 'true') {
+      if (typeof window.refreshAutosweep === 'function') window.refreshAutosweep();
+      return;
+    }
     root.dataset.ready = 'true';
 
     const companyLabel = document.getElementById('activeCompanyLabel');
