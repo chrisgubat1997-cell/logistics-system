@@ -85,8 +85,12 @@ function autosweepText_(value, label, maxLength) {
 
 function autosweepMoney_(value, label) {
   if (value === "" || value === null || value === undefined) throw new Error("Missing " + label + ".");
-  var number = Number(value);
-  if (!isFinite(number)) throw new Error("Invalid " + label + ".");
+  var raw = String(value).trim();
+  var negative = /^\\s*\\(/.test(raw) || /^\\s*-/.test(raw);
+  var normalized = raw.replace(/^(?:PHP|Php)\\s*/i, "").replace(/[₱,\\s()]/g, "").replace(/^[-+]/, "");
+  var number = Number(normalized);
+  if (!isFinite(number)) throw new Error("Invalid " + label + ": " + raw);
+  number = negative ? -Math.abs(number) : Math.abs(number);
   return Math.round(number * 100) / 100;
 }
 
