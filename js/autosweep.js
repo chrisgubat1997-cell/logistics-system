@@ -336,6 +336,15 @@
     document.getElementById('asBalanceRows').innerHTML = rows.length
       ? rows.join('')
       : '<tr><td colspan="7" class="as-empty-cell">No associate balances yet.</td></tr>';
+
+    const transferRows = data.transfers || [];
+    const history = document.getElementById('asTransferHistoryRows');
+    if (history) history.innerHTML = transferRows.length
+      ? transferRows.slice().reverse().map(item => '<tr><td>' + esc(formatDate(item.createdAt)) + '</td><td>' +
+        esc(item.plateNumber) + ' / ' + esc(item.tagNumber) + '</td><td>' + esc(item.fromAssociate.replace('_', ' ')) +
+        '</td><td>' + esc(item.toAssociate.replace('_', ' ')) + '</td><td>' + money(item.amount) +
+        '</td><td>' + esc(item.remarks || '—') + '</td><td>' + esc(item.transferredBy || '—') + '</td></tr>').join('')
+      : '<tr><td colspan="7" class="as-empty-cell">No transfers yet.</td></tr>';
   }
 
   function renderAdjustmentVehicleOptions(data) {
@@ -360,13 +369,40 @@
       : '<tr><td colspan="9" class="as-empty-cell">No SOA records saved yet.</td></tr>';
   }
 
+  function renderTransferOptions(data) {
+    const select = document.getElementById('asTransferVehicle');
+    if (!select) return;
+    const current = select.value;
+    const vehicles = (data.vehicles || []).filter(vehicle => String(vehicle.status).toUpperCase() === 'ACTIVE');
+    select.innerHTML = '<option value="">Select active vehicle</option>' + vehicles.map(vehicle =>
+      '<option value="' + esc(vehicle.tagNumber) + '">' + esc(vehicle.plateNumber) + ' — Tag ' + esc(vehicle.tagNumber) + '</option>'
+    ).join('');
+    if (vehicles.some(vehicle => String(vehicle.tagNumber) === current)) select.value = current;
+    updateTransferPreview();
+  }
+
+  function updateTransferPreview() {
+    const tag = document.getElementById('asTransferVehicle')?.value || '';
+    const from = document.getElementById('asTransferFrom')?.value || 'ASSOCIATE_2';
+    const vehicle = (autosweepData.vehicles || []).find(item => String(item.tagNumber) === String(tag));
+    const amount = vehicle ? (from === 'ASSOCIATE_1' ? Number(vehicle.associate1Net) || 0 : Number(vehicle.associate2Net) || 0) : 0;
+    const to = from === 'ASSOCIATE_1' ? 'ASSOCIATE_2' : 'ASSOCIATE_1';
+    const toField = document.getElementById('asTransferTo');
+    const amountField = document.getElementById('asTransferAmount');
+    const button = document.getElementById('asTransferAllButton');
+    if (toField) toField.value = to.replace('_', ' ');
+    if (amountField) amountField.value = money(amount);
+    if (button) button.disabled = !tag || amount <= 0;
+  }
+
   function renderAll(data) {
-    autosweepData = data || { vehicles: [], soas: [], transactions: [] };
+    autosweepData = data || { vehicles: [], soas: [], transactions: [], transfers: [] };
     renderVehicleManagement(autosweepData);
     renderOverview(autosweepData);
     renderBalances(autosweepData);
     renderHistory(autosweepData);
     renderAdjustmentVehicleOptions(autosweepData);
+    renderTransferOptions(autosweepData);
   }
 
   async function loadData() {
@@ -580,6 +616,42 @@
     }
 
     if (role === 'ADMIN') {
+      const transferForm = document.getElementById('asBalanceTransferForm');
+      transferForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const tagNumber = document.getElementById('asTransferVehicle').value;
+        const fromAssociate = document.getElementById('asTransferFrom').value;
+        const vehicle = (autosweepData.vehicles || []).find(item => String(item.tagNumber) === String(tagNumber));
+        const amount = vehicle ? (fromAssociate === 'ASSOCIATE_1' ? Number(vehicle.associate1Net) || 0 : Number(vehicle.associate2Net) || 0) : 0;
+        if (!tagNumber || amount <= 0) {
+          setMessage('asTransferMessage', 'No positive balance is available to transfer.', true);
+          return;
+        }
+        const fromLabel = fromAssociate.replace('_', ' ');
+        const toAssociate = fromAssociate === 'ASSOCIATE_1' ? 'ASSOCIATE_2' : 'ASSOCIATE_1';
+        if (!window.confirm('Transfer the FULL ' + money(amount) + ' balance from ' + fromLabel + ' to ' + toAssociate.replace('_', ' ') + ' for ' + vehicle.plateNumber + '?')) return;
+        const button = document.getElementById('asTransferAllButton');
+        button.disabled = true;
+        setMessage('asTransferMessage', 'Processing balance transfer…', false);
+        try {
+          const result = await callAutosweep('autosweepSaveBalanceTransfer', {
+            tagNumber: tagNumber, fromAssociate: fromAssociate, toAssociate: toAssociate,
+            amount: amount, remarks: document.getElementById('asTransferRemarks').value
+          });
+          await loadData();
+          document.getElementById('asTransferRemarks').value = '';
+          setMessage('asTransferMessage', 'Transferred ' + money(result.amount) + ' successfully. Total vehicle balance is unchanged.', false);
+        } catch (error) {
+          setMessage('asTransferMessage', error.message, true);
+          await loadData().catch(() => {});
+        } finally {
+          button.disabled = false;
+          updateTransferPreview();
+        }
+      });
+      document.getElementById('asTransferVehicle').addEventListener('change', updateTransferPreview);
+      document.getElementById('asTransferFrom').addEventListener('change', updateTransferPreview);
+
       const adjustmentForm = document.getElementById('asBalanceAdjustmentForm');
       adjustmentForm.addEventListener('submit', async event => {
         event.preventDefault();
