@@ -428,28 +428,30 @@
     const manualWrap = document.getElementById('asManualVehicleWrap');
     const manualSelect = document.getElementById('asManualVehicle');
     if (manualSelect) {
-      manualSelect.innerHTML = '<option value="">Select registered plate</option>' + activeVehicles.map(vehicle =>
-        '<option value="' + esc(vehicle.plateNumber) + '">' + esc(vehicle.plateNumber) + ' — Tag ' + esc(vehicle.tagNumber) + '</option>'
+      manualSelect.innerHTML = '<option value="">Select registered Tag Number</option>' + activeVehicles.map(vehicle =>
+        '<option value="' + esc(String(vehicle.tagNumber || '').replace(/\\s/g, '')) + '">' +
+        esc(String(vehicle.tagNumber || '').replace(/\\s/g, '')) + ' - ' + esc(vehicle.plateNumber) + '</option>'
       ).join('');
       manualSelect.value = '';
       manualSelect.onchange = () => {
-        const selected = activeVehicles.find(vehicle => String(vehicle.plateNumber) === manualSelect.value);
+        const selected = activeVehicles.find(vehicle =>
+          String(vehicle.tagNumber || '').replace(/\\s/g, '') === manualSelect.value
+        );
         data.selectedPlateNumber = selected ? selected.plateNumber : '';
         data.selectedVehicle = selected || null;
         data.vehicle = selected ? { plate: selected.plateNumber, tagNumber: String(selected.tagNumber || '').trim() } : null;
 
-        // Manual plate selection is the fallback source of truth for the tag:
-        // read the registered Tag Number from the shared Autosweep vehicle database.
-        data.tag = selected ? String(selected.tagNumber || '').trim().replace(/\s/g, '') : '';
+        // Selected Tag Number is the registered database identifier; show only the Tag Number.
+        data.tag = selected ? String(selected.tagNumber || '').trim().replace(/\\s/g, '') : '';
         const detectedTag = document.getElementById('asDetectedTag');
-        if (detectedTag) detectedTag.textContent = data.tag || 'No Tag Number registered for this plate';
-        // Keep the save payload and the visible Tag Number synchronized with the selected DB record.
+        if (detectedTag) detectedTag.textContent = data.tag || 'No Tag Number registered for this selection';
         extractedSOA.tag = data.tag;
+
         data.systemPreviousBalance = selected && selected.systemBalance != null ? Number(selected.systemBalance) : null;
         data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
           data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
         ) * 100) / 100;
-        document.getElementById('asDetectedVehicle').textContent = selected ? selected.plateNumber + ' (Manual selection)' : 'Please select a registered plate.';
+        document.getElementById('asDetectedVehicle').textContent = selected ? selected.plateNumber + ' (Manual selection)' : 'Please select a registered Tag Number.';
         const warning = document.getElementById('asReviewWarning');
         if (warning && selected) {
           warning.textContent = warning.textContent
