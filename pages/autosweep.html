@@ -5,7 +5,6 @@
       <h1>Autosweep Monitoring</h1>
       <p>Monitor vehicle balances, review weekly SOAs, and track associate-attributed balances.</p>
     </div>
-    <b id="asCompany">GEMCOR</b>
   </header>
 
   <div class="as-connection-status" id="asConnectionStatus">Connecting to the active company database…</div>
@@ -52,7 +51,6 @@
     </div>
 
     <div class="as-detection">
-      <div><small>DETECTED COMPANY / ACCOUNT</small><b id="asDetectedCompany">Waiting for SOA upload</b></div>
       <div><small>STATEMENT PERIOD</small><b id="asDetectedPeriod">Waiting for SOA upload</b></div>
       <div><small>AUTOSWEEP TAG NUMBER</small><b id="asDetectedTag">Waiting for SOA upload</b></div>
       <div><small>MATCHED VEHICLE / PLATE</small><b id="asDetectedVehicle">Will match using Vehicle Management</b></div>
@@ -91,7 +89,7 @@
 
   <section class="as-view" id="as-vehicles">
     <h2>Vehicle Management</h2>
-    <p>Register each Autosweep Tag Number and link it to the correct plate number for the active company.</p>
+    <p>Register each Autosweep Tag Number and link it to the correct plate number for vehicle matching.</p>
     <form class="as-form" id="asVehicleForm">
       <label>Plate Number
         <input id="asPlateNumber" type="text" maxlength="40" placeholder="e.g. ABC 1234" required>
@@ -110,8 +108,8 @@
     <h2>Registered Vehicles</h2>
     <div class="as-table-wrap">
       <table>
-        <thead><tr><th>Plate Number</th><th>Autosweep Tag Number</th><th>Company</th><th>Status</th></tr></thead>
-        <tbody id="asVehicleRows"><tr><td colspan="4" class="as-empty-cell">Loading database records…</td></tr></tbody>
+        <thead><tr><th>Plate Number</th><th>Autosweep Tag Number</th><th>Status</th></tr></thead>
+        <tbody id="asVehicleRows"><tr><td colspan="3" class="as-empty-cell">Loading database records…</td></tr></tbody>
       </table>
     </div>
   </section>
