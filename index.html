@@ -248,7 +248,7 @@
 </button>
 
 
-        <button class="menu-btn" type="button" onclick="showPage('autosweep', this)" title="Autosweep Monitoring" aria-label="Autosweep Monitoring"><span class="sidebar-item-icon" aria-hidden="true">🛣️</span><span class="sidebar-item-label">Autosweep Monitoring</span></button>
+        <button class="menu-btn" type="button" data-role-module="autosweep" onclick="showPage('autosweep', this)" title="Autosweep Monitoring" aria-label="Autosweep Monitoring"><span class="sidebar-item-icon" aria-hidden="true">🛣️</span><span class="sidebar-item-label">Autosweep Monitoring</span></button>
 
         <!-- =================================================
              INVOICE
@@ -3743,6 +3743,14 @@ function loadUserAccount() {
     if (adminCreateAction) {
         adminCreateAction.style.display = currentRole === 'ADMIN' ? 'block' : 'none';
     }
+
+    // Autosweep Monitoring is restricted to ADMIN and LOGISTICS accounts.
+    document.querySelectorAll('[data-role-module="autosweep"]').forEach(function (button) {
+        const allowed = currentRole === 'ADMIN' || currentRole === 'LOGISTICS';
+        button.style.display = allowed ? '' : 'none';
+        button.dataset.roleMenuHidden = allowed ? 'false' : 'true';
+        button.setAttribute('aria-hidden', String(!allowed));
+    });
 
     const fullname =
         user.fullname ||
