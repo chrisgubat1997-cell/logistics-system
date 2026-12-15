@@ -26,7 +26,7 @@
             key: "logistics",
             label: "Logistics",
             icon: "truck",
-            pages: ["delivery", "fleetAnalytics", "fleetDataEntry", "revolvingFund"]
+            pages: ["delivery", "fleetAnalytics", "fleetDataEntry", "revolvingFund", "autosweep"]
         },
         {
             key: "finance",
@@ -56,6 +56,7 @@
         invoice: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
         payment: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M7 15h4"/>',
         revolvingFund: '<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 12-2L20 12M4 12l2.5 5a7 7 0 0 0 12-2"/>',
+        autosweep: '<path d="M3 12h18"/><path d="M5 12a7 7 0 1 1 14 0"/><path d="M7 17h10"/><path d="M9 21h6"/>',
         paymentRequest: '<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h5"/><path d="M12 9v6"/>',
         cashAdvanceRequest: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 8v8M9 11h6M3 10h18"/>',
         revolvingFundRequest: '<path d="M4 7h16v13H4z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M8 13h8M12 10v6"/>',
@@ -84,6 +85,7 @@
         paymentRequest: "Request for Payment",
         liquidation: "Liquidation",
         revolvingFund: "Revolving Fund",
+        autosweep: "Autosweep Monitoring",
         reports: "Reports",
         settings: "Settings",
         about: "About LOGIS-TECH",
