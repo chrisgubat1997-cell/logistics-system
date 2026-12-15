@@ -137,7 +137,7 @@
 
     <link rel="stylesheet" href="css/system-monitor.css?v=20261110-admin-monitor01">
     <link rel="stylesheet" href="css/so-monitoring.css?v=20261111-customer-36002">
-    <link rel="stylesheet" href="css/autosweep.css?v=20261215-row-assignment-01">
+    <link rel="stylesheet" href="css/autosweep.css?v=20261215-admin-balance-transfer-01">
     <link rel="stylesheet" href="css/sidebar-navigation.css?v=20261124-05">
     <link rel="stylesheet" href="css/help-feedback.css?v=20261125-03">
     <link rel="stylesheet" href="css/enterprise-ui.css?v=20261126-enterprise01">
@@ -1657,8 +1657,8 @@ if (
 
 async function loadAutosweepModule() {
  const container=document.getElementById('autosweepModule'); if(!container)return;
- if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-row-assignment-01',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
- await loadScriptOnce('js/autosweep.js?v=20261215-row-assignment-01','data-autosweep-js');
+ if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-admin-balance-transfer-01',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
+ await loadScriptOnce('js/autosweep.js?v=20261215-admin-balance-transfer-01','data-autosweep-js');
  if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
 }
 
