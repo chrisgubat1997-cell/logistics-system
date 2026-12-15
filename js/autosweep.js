@@ -302,53 +302,54 @@
     const vehicles = data.vehicles || [];
     const transactions = data.transactions || [];
     const rows = [];
+
     vehicles.forEach(vehicle => {
-      const byAssociate = {
-        a1: { credit: 0, debit: 0, transfer: 0, opening: Number(vehicle.openingAssociate1) || 0 },
-        a2: { credit: 0, debit: 0, transfer: 0, opening: Number(vehicle.openingAssociate2) || 0 }
+      const associate = {
+        a1: { opening: Number(vehicle.openingAssociate1) || 0, credit: 0, debit: 0, transfer: 0 },
+        a2: { opening: Number(vehicle.openingAssociate2) || 0, credit: 0, debit: 0, transfer: 0 }
       };
+
       transactions.forEach(transaction => {
         if (String(transaction.tagNumber) !== String(vehicle.tagNumber)) return;
-        // Only apply the latest SOA's transaction rows. Earlier SOA activity is
-        // already included in the Previous Balance carried into the latest SOA.
         if (vehicle.latestSoaId && String(transaction.soaId) !== String(vehicle.latestSoaId)) return;
         const share1 = Number(transaction.associate1Share) || 0;
         const share2 = Number(transaction.associate2Share) || 0;
-        if (share1 >= 0) byAssociate.a1.credit += share1;
-        else byAssociate.a1.debit += Math.abs(share1);
-        if (share2 >= 0) byAssociate.a2.credit += share2;
-        else byAssociate.a2.debit += Math.abs(share2);
+        if (share1 >= 0) associate.a1.credit += share1;
+        else associate.a1.debit += Math.abs(share1);
+        if (share2 >= 0) associate.a2.credit += share2;
+        else associate.a2.debit += Math.abs(share2);
       });
 
       (data.transfers || []).forEach(transfer => {
         if (String(transfer.tagNumber) !== String(vehicle.tagNumber)) return;
         const amount = Number(transfer.amount) || 0;
         if (transfer.fromAssociate === 'ASSOCIATE_1') {
-          byAssociate.a1.transfer -= amount;
-          byAssociate.a2.transfer += amount;
+          associate.a1.transfer -= amount;
+          associate.a2.transfer += amount;
         } else if (transfer.fromAssociate === 'ASSOCIATE_2') {
-          byAssociate.a2.transfer -= amount;
-          byAssociate.a1.transfer += amount;
+          associate.a2.transfer -= amount;
+          associate.a1.transfer += amount;
         }
       });
 
-      [
-        { name: 'Associate 1', values: byAssociate.a1 },
-        { name: 'Associate 2', values: byAssociate.a2 }
-      ].forEach(item => {
-        const net = item.values.opening + item.values.credit - item.values.debit + item.values.transfer;
-        rows.push('<tr><td>' + item.name + '</td><td>' + esc(vehicle.plateNumber) + '</td>' +
-          '<td>' + money(item.values.opening) + '</td>' +
-          '<td class="positive">' + money(item.values.credit) + '</td>' +
-          '<td class="negative">' + money(-item.values.debit) + '</td>' +
-          '<td class="' + (item.values.transfer < 0 ? 'negative' : 'positive') + '">' + money(item.values.transfer) + '</td>' +
-          '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + money(net) + '</td>' +
-          '<td class="' + (net < 0 ? 'negative' : 'positive') + '">' + (net < 0 ? 'Negative' : 'Positive') + '</td></tr>');
-      });
+      const a1 = associate.a1.opening + associate.a1.credit - associate.a1.debit + associate.a1.transfer;
+      const a2 = associate.a2.opening + associate.a2.credit - associate.a2.debit + associate.a2.transfer;
+      const total = a1 + a2;
+      const plate = esc(vehicle.plateNumber || 'Unassigned plate');
+      const tag = esc(vehicle.tagNumber || '');
+      rows.push(
+        '<tr class="as-balance-vehicle-row">' +
+          '<td><div class="as-balance-vehicle"><strong>' + plate + '</strong><small>Tag: ' + tag + '</small></div></td>' +
+          '<td><span class="as-balance-amount ' + (a1 < 0 ? 'negative' : 'positive') + '">' + money(a1) + '</span></td>' +
+          '<td><span class="as-balance-amount ' + (a2 < 0 ? 'negative' : 'positive') + '">' + money(a2) + '</span></td>' +
+          '<td><span class="as-balance-total ' + (total < 0 ? 'negative' : 'positive') + '">' + money(total) + '</span></td>' +
+        '</tr>'
+      );
     });
+
     document.getElementById('asBalanceRows').innerHTML = rows.length
       ? rows.join('')
-      : '<tr><td colspan="8" class="as-empty-cell">No associate balances yet.</td></tr>';
+      : '<tr><td colspan="4" class="as-empty-cell">No associate balances yet.</td></tr>';
 
     const transferRows = data.transfers || [];
     const history = document.getElementById('asTransferHistoryRows');
