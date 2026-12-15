@@ -1,10 +1,142 @@
 <section class="autosweep-page">
-<header class="autosweep-head"><div><small>LOGISTICS • TOLL ACCOUNT CONTROL</small><h1>Autosweep Monitoring</h1><p>Monitor vehicle balances, review weekly SOAs, and track associate-attributed balances.</p></div><b id="asCompany">GEMCOR</b></header>
-<div class="as-preview"><strong>UI PREVIEW</strong> Database connection, PDF extraction, and permanent saving will be enabled in the next phase. Sample values only.</div>
-<nav class="as-tabs"><button class="active" data-tab="overview">Overview</button><button data-tab="upload">SOA Upload</button><button data-tab="vehicles">Vehicle Management</button><button data-tab="balances">Associate Balances</button><button data-tab="history">SOA History</button></nav>
-<section class="as-view active" id="as-overview"><div class="as-kpis"><article><span>Registered Vehicles</span><b>10</b></article><article><span>Actual Autosweep Balance</span><b id="asActual">₱2,850.00</b></article><article><span>Associate 1 Net Balance</span><b class="positive" id="asA1">₱1,200.00</b></article><article><span>Associate 2 Net Balance</span><b class="negative" id="asA2">-₱200.00</b></article></div><div class="as-warning"><b>⚠ Negative balance detected</b><span>At least one associate has a negative attributed balance. Review the affected vehicle.</span></div><h2>Vehicle Balance Overview</h2><p>Actual statement balance compared with each associate's attributed balance.</p><div class="as-table-wrap"><table><thead><tr><th>Plate Number</th><th>Tag Number</th><th>Actual Balance</th><th>Associate 1</th><th>Associate 2</th><th>Unassigned</th><th>SOA Period</th></tr></thead><tbody id="asVehicles"><tr><td>ABC 1234</td><td>5176566814</td><td>₱1,250.00</td><td class="positive">₱850.00</td><td class="negative">-₱200.00</td><td>₱0.00</td><td>Dec 7–13, 2026</td></tr><tr><td>XYZ 5678</td><td>Not mapped</td><td>₱1,100.00</td><td class="positive">₱500.00</td><td class="positive">₱300.00</td><td>₱300.00</td><td>Dec 7–13, 2026</td></tr><tr><td>DEF 9012</td><td>Not mapped</td><td>₱500.00</td><td class="negative">-₱150.00</td><td class="positive">₱600.00</td><td>₱50.00</td><td>Dec 7–13, 2026</td></tr></tbody></table></div></section>
-<section class="as-view" id="as-upload"><h2>Upload Weekly SOA</h2><p>Select the SOA PDF for reading only. The system extracts the statement period, Tag Number, balances, and transactions for review. The original PDF will not be saved or uploaded; only the confirmed extracted values and transaction assignments will be saved to the database.</p><div class="as-upload-box"><label class="as-file-picker"><span class="as-file-icon">↑</span><b>Select Autosweep SOA PDF</b><small>PDF reader only • Original PDF will not be stored</small><input id="asSoaFile" type="file" accept=".pdf,application/pdf"></label><div class="as-file-name" id="asFileName">No file selected</div><button class="as-action" type="button" id="asReview">Read SOA &amp; Detect Vehicle</button><span class="as-muted" id="asUploadMsg">Period and Tag Number will be extracted from the SOA automatically.</span></div><div class="as-detection"><div><small>DETECTED COMPANY / ACCOUNT</small><b id="asDetectedCompany">Waiting for SOA upload</b></div><div><small>STATEMENT PERIOD</small><b id="asDetectedPeriod">Waiting for SOA upload</b></div><div><small>AUTOSWEEP TAG NUMBER</small><b id="asDetectedTag">Waiting for SOA upload</b></div><div><small>MATCHED VEHICLE / PLATE</small><b id="asDetectedVehicle">Will match using Vehicle Management</b></div><div><small>ENDING STATEMENT BALANCE</small><b id="asDetectedBalance">Waiting for SOA upload</b></div></div><section class="as-review-card" id="asReviewCard" hidden><div class="as-review-head"><div><h3>SOA Review — Check Before Saving</h3><p>Verify the extracted details and assign every transaction. Nothing is saved yet.</p></div><span class="as-review-count" id="asReviewCount">0 transactions</span></div><div class="as-summary-grid" id="asSummaryGrid"></div><div class="as-review-warning" id="asReviewWarning" hidden></div><div class="as-table-wrap as-review-table-wrap"><table><thead><tr><th>Date / Time</th><th>Reference / E-AR</th><th>Type</th><th>Transaction Details</th><th>Amount</th><th>Associate Assignment</th></tr></thead><tbody id="asReviewRows"></tbody></table></div><div class="as-review-footer"><span id="asAssignmentStatus">All transactions need an assignment before confirmation.</span><button class="as-action" id="asConfirmReview" type="button" disabled>Confirm &amp; Save</button></div><div class="as-save-notice" id="asSaveNotice" hidden></div></section><div class="as-note"><b>Automatic vehicle matching</b><p>The Tag Number printed on the SOA is compared with the Tag Number saved in Vehicle Management. The uploaded PDF is used only for extraction and is not retained. Only reviewed extracted data is intended for database storage. If no match is found, the SOA will be flagged for Tag Number mapping instead of asking you to select a vehicle manually.</p></div><div class="as-note"><b>Assignment options per transaction</b><p>Associate 1 • Associate 2 • Shared (50/50). Applies to toll usage, replenishments, credit adjustments, and debit adjustments.</p></div><div class="as-table-wrap"><table><thead><tr><th>Transaction</th><th>Type</th><th>Details</th><th>Amount</th><th>Assignment</th></tr></thead><tbody><tr><td>After PDF extraction</td><td>Replenishment / Toll / Adjustment</td><td>Transaction details from SOA</td><td>Extracted amount</td><td>Choose Associate 1 / Associate 2 / Shared</td></tr></tbody></table></div></section>
-<section class="as-view" id="as-vehicles"><h2>Vehicle Management</h2><p>Maintain the Tag Number to Plate Number mapping for automatic vehicle identification.</p><div class="as-table-wrap"><table><thead><tr><th>Plate Number</th><th>Autosweep Tag Number</th><th>Company</th><th>Status</th></tr></thead><tbody><tr><td>ABC 1234</td><td>5176566814</td><td>GREENLIGHT</td><td>Active</td></tr><tr><td>XYZ 5678</td><td>Not mapped</td><td>GEMCOR</td><td>Needs mapping</td></tr><tr><td>DEF 9012</td><td>Not mapped</td><td>GREENLIGHT</td><td>Needs mapping</td></tr></tbody></table></div></section>
-<section class="as-view" id="as-balances"><h2>Associate Balances</h2><p>Net balance per associate, broken down by vehicle.</p><div class="as-table-wrap"><table><thead><tr><th>Associate</th><th>Vehicle</th><th>Assigned Credits</th><th>Assigned Debits / Usage</th><th>Net Balance</th><th>Status</th></tr></thead><tbody><tr><td>Associate 1</td><td>ABC 1234</td><td>₱1,000.00</td><td>₱150.00</td><td class="positive">₱850.00</td><td>Positive</td></tr><tr><td>Associate 2</td><td>ABC 1234</td><td>₱300.00</td><td>₱500.00</td><td class="negative">-₱200.00</td><td class="negative">Negative</td></tr><tr><td>Associate 1</td><td>XYZ 5678</td><td>₱700.00</td><td>₱200.00</td><td class="positive">₱500.00</td><td>Positive</td></tr></tbody></table></div></section>
-<section class="as-view" id="as-history"><h2>SOA History</h2><p>Uploaded statements by vehicle and coverage period.</p><div class="as-empty">No connected SOA records yet. Uploaded statement history will appear here after database integration.</div></section>
-<footer class="as-foot">Balance rule: associate net = assigned replenishments / credits minus assigned toll usage / debits. Shared transactions are split 50/50. Actual vehicle balance remains the statement-reported Autosweep balance.</footer></section>
+  <header class="autosweep-head">
+    <div>
+      <small>LOGISTICS • TOLL ACCOUNT CONTROL</small>
+      <h1>Autosweep Monitoring</h1>
+      <p>Monitor vehicle balances, review weekly SOAs, and track associate-attributed balances.</p>
+    </div>
+    <b id="asCompany">GEMCOR</b>
+  </header>
+
+  <div class="as-connection-status" id="asConnectionStatus">Connecting to the active company database…</div>
+
+  <nav class="as-tabs">
+    <button class="active" data-tab="overview" type="button">Overview</button>
+    <button data-tab="upload" type="button">SOA Upload</button>
+    <button data-tab="vehicles" type="button">Vehicle Management</button>
+    <button data-tab="balances" type="button">Associate Balances</button>
+    <button data-tab="history" type="button">SOA History</button>
+  </nav>
+
+  <section class="as-view active" id="as-overview">
+    <div class="as-kpis">
+      <article><span>Registered Vehicles</span><b id="asVehicleCount">0</b></article>
+      <article><span>Actual Autosweep Balance</span><b id="asActual">₱0.00</b></article>
+      <article><span>Associate 1 Net Balance</span><b id="asA1">₱0.00</b></article>
+      <article><span>Associate 2 Net Balance</span><b id="asA2">₱0.00</b></article>
+    </div>
+    <div class="as-warning" id="asNegativeWarning" hidden></div>
+    <h2>Vehicle Balance Overview</h2>
+    <p>Actual statement balance compared with each associate's attributed balance.</p>
+    <div class="as-table-wrap">
+      <table>
+        <thead><tr><th>Plate Number</th><th>Tag Number</th><th>Actual Balance</th><th>Associate 1</th><th>Associate 2</th><th>Unassigned</th><th>SOA Period</th></tr></thead>
+        <tbody id="asVehicles"><tr><td colspan="7" class="as-empty-cell">Loading database records…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="as-view" id="as-upload">
+    <h2>Upload Weekly SOA</h2>
+    <p>Select the SOA PDF for browser-based reading only. The original PDF is never sent to Apps Script or saved to Drive. Only confirmed extracted values and assignments are stored.</p>
+    <div class="as-upload-box">
+      <label class="as-file-picker">
+        <span class="as-file-icon">↑</span>
+        <b>Select Autosweep SOA PDF</b>
+        <small>PDF reader only • Original PDF will not be stored</small>
+        <input id="asSoaFile" type="file" accept=".pdf,application/pdf">
+      </label>
+      <div class="as-file-name" id="asFileName">No file selected</div>
+      <button class="as-action" type="button" id="asReview">Read SOA &amp; Detect Vehicle</button>
+      <span class="as-muted" id="asUploadMsg">Period and Tag Number will be extracted from the SOA automatically.</span>
+    </div>
+
+    <div class="as-detection">
+      <div><small>DETECTED COMPANY / ACCOUNT</small><b id="asDetectedCompany">Waiting for SOA upload</b></div>
+      <div><small>STATEMENT PERIOD</small><b id="asDetectedPeriod">Waiting for SOA upload</b></div>
+      <div><small>AUTOSWEEP TAG NUMBER</small><b id="asDetectedTag">Waiting for SOA upload</b></div>
+      <div><small>MATCHED VEHICLE / PLATE</small><b id="asDetectedVehicle">Will match using Vehicle Management</b></div>
+      <div><small>ENDING STATEMENT BALANCE</small><b id="asDetectedBalance">Waiting for SOA upload</b></div>
+    </div>
+
+    <section class="as-review-card" id="asReviewCard" hidden>
+      <div class="as-review-head">
+        <div><h3>SOA Review — Check Before Saving</h3><p>Verify the extracted details and assign every transaction. Nothing is saved yet.</p></div>
+        <span class="as-review-count" id="asReviewCount">0 transactions</span>
+      </div>
+      <div class="as-summary-grid" id="asSummaryGrid"></div>
+      <div class="as-review-warning" id="asReviewWarning" hidden></div>
+      <div class="as-table-wrap as-review-table-wrap">
+        <table>
+          <thead><tr><th>Date / Time</th><th>Reference / E-AR</th><th>Type</th><th>Transaction Details</th><th>Amount</th><th>Associate Assignment</th></tr></thead>
+          <tbody id="asReviewRows"></tbody>
+        </table>
+      </div>
+      <div class="as-review-footer">
+        <span id="asAssignmentStatus">All transactions need an assignment before confirmation.</span>
+        <button class="as-action" id="asConfirmReview" type="button" disabled>Confirm &amp; Save</button>
+      </div>
+      <div class="as-save-notice" id="asSaveNotice" hidden></div>
+    </section>
+
+    <div class="as-note">
+      <b>Automatic vehicle matching</b>
+      <p>The Tag Number printed on the SOA is compared with the active Tag Number saved in Vehicle Management. If no match is found, add the mapping first.</p>
+    </div>
+    <div class="as-note">
+      <b>Assignment options per transaction</b>
+      <p>Associate 1 • Associate 2 • Shared (50/50). Applies to toll usage, replenishments, credit adjustments, and debit adjustments.</p>
+    </div>
+  </section>
+
+  <section class="as-view" id="as-vehicles">
+    <h2>Vehicle Management</h2>
+    <p>Register each Autosweep Tag Number and link it to the correct plate number for the active company.</p>
+    <form class="as-form" id="asVehicleForm">
+      <label>Plate Number
+        <input id="asPlateNumber" type="text" maxlength="40" placeholder="e.g. ABC 1234" required>
+      </label>
+      <label>Autosweep Tag Number
+        <input id="asTagNumber" type="text" inputmode="numeric" maxlength="40" placeholder="Enter RFID tag number" required>
+      </label>
+      <label>Status
+        <select id="asVehicleStatus"><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option></select>
+      </label>
+      <div class="as-form-actions">
+        <button class="as-action" id="asSaveVehicle" type="submit">Save Vehicle Mapping</button>
+        <span class="as-muted" id="asVehicleMessage"></span>
+      </div>
+    </form>
+    <h2>Registered Vehicles</h2>
+    <div class="as-table-wrap">
+      <table>
+        <thead><tr><th>Plate Number</th><th>Autosweep Tag Number</th><th>Company</th><th>Status</th></tr></thead>
+        <tbody id="asVehicleRows"><tr><td colspan="4" class="as-empty-cell">Loading database records…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="as-view" id="as-balances">
+    <h2>Associate Balances</h2>
+    <p>Credits, debits / toll usage, and net balance per associate and vehicle. Shared transactions are split 50/50.</p>
+    <div class="as-table-wrap">
+      <table>
+        <thead><tr><th>Associate</th><th>Vehicle</th><th>Assigned Credits</th><th>Assigned Debits / Usage</th><th>Net Balance</th><th>Status</th></tr></thead>
+        <tbody id="asBalanceRows"><tr><td colspan="6" class="as-empty-cell">Loading database records…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="as-view" id="as-history">
+    <h2>SOA History</h2>
+    <p>Saved statements by vehicle and coverage period.</p>
+    <div class="as-table-wrap">
+      <table>
+        <thead><tr><th>Plate Number</th><th>Tag Number</th><th>Period</th><th>Previous Balance</th><th>Total Load</th><th>Total Usage</th><th>Total Adjustment</th><th>Ending Balance</th><th>Transactions</th></tr></thead>
+        <tbody id="asHistoryRows"><tr><td colspan="9" class="as-empty-cell">Loading database records…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="as-foot">Balance rule: associate net = assigned credits plus signed assigned debits / usage. Shared transactions are split 50/50. Actual vehicle balance remains the ending balance reported by Autosweep.</footer>
+</section>
