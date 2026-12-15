@@ -1,124 +1,572 @@
-(function(){
-'use strict';
-const money=n=>(n<0?'-':'')+'₱'+Math.abs(n).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
-// Parentheses in the SOA always mean a negative amount, e.g. (257.00) => -257.00.\nconst parseSignedAmount=s=>{const raw=String(s??'').trim(),negative=/^\\s*\\(.*\\)\\s*$/.test(raw);const n=Number(raw.replace(/[(),\\s]/g,''));return Number.isFinite(n)?(negative?-Math.abs(n):n):null;};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let extractedSOA=null;
-function companyFromName(name){
- const n=(name||'').toUpperCase();
- if(n.includes('GREENLIGHT')||n.includes('GPI'))return 'GREENLIGHT';
- if(n.includes('GREENMETAL')||n.includes('GEMCOR'))return 'GEMCOR';
- return '';
-}
-function getMappings(){
- const map={};
- document.querySelectorAll('#as-vehicles tbody tr').forEach(tr=>{
-  const cells=tr.querySelectorAll('td');if(cells.length<4)return;
-  const plate=cells[0].textContent.trim(),tag=cells[1].textContent.trim().replace(/\s/g,''),company=cells[2].textContent.trim().toUpperCase();
-  if(/^\d{6,}$/.test(tag)&&plate&&tag!=='—')map[tag]={plate,company};
- });
- return map;
-}
-function groupItems(items){
- const groups=[];
- items.filter(i=>i.str&&i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]||a.transform[4]-b.transform[4]).forEach(item=>{
-  const y=item.transform[5];let g=groups.find(x=>Math.abs(x.y-y)<2.2);
-  if(!g){g={y,items:[]};groups.push(g);}g.items.push(item);
- });
- return groups.sort((a,b)=>b.y-a.y).map(g=>g.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim());
-}
-function valueAfter(text,label){
- const re=new RegExp(label+'\\s*:\\s*(?:Php\\s*)?([\\d,]+\\.\\d{2})','i');const m=text.match(re);return m?Number(m[1].replace(/,/g,'')):null;
-}
-function parseSOAText(lines){
- const text=lines.join('\n');
- const period=text.match(/Period\s*:\s*(\d{2}\/\d{2}\/\d{4})\s*-\s*(\d{2}\/\d{2}\/\d{4})/i);
- const tag=text.match(/Tag\s*Number\s*:\s*(\d{5,})/i);
- const account=text.match(/Account\s*Name\s*:\s*([^\n]+)/i);
- const accountNo=text.match(/Account\s*Number\s*:\s*(\d+)/i);
- const mappings=getMappings(),company=companyFromName(account?.[1]||'');
- const match=tag?mappings[tag[1]]:null;
- const transactions=[];let ref='',section='';
- for(const line of lines){
-  if(/\bUsage\b/i.test(line)&&!/Total Usage/i.test(line))section='usage';
-  if(/\bAdjustments\b/i.test(line))section='adjustments';
-  if(/\bReplenishment\b/i.test(line))section='replenishment';
-  const rm=line.match(/Ref\s*No\.?\s*:\s*(\d+)/i);if(rm){ref=rm[1];section='usage';continue;}
-  if(section==='usage'){
-   const dm=line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})/);
-   const am=line.match(/([\d,]+\.\d{2})\s*$/);
-   if(dm&&am&&!/^Total\s*:/i.test(line)&&!/Grand Total Usage/i.test(line)){
-    const amount=-Math.abs(parseSignedAmount(am[1])??0);const details=line.slice(dm.index+dm[0].length,line.lastIndexOf(am[0])).trim();
-    transactions.push({date:dm[1],time:dm[2],reference:ref,type:'Toll Usage',details:details||'Toll transaction',amount:-amount,assignment:'',sourceLine:line});
-   }
+(function () {
+  'use strict';
+
+  const API_URL = 'https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec';
+  const money = n => {
+    const value = Number(n) || 0;
+    return (value < 0 ? '-₱' : '₱') + Math.abs(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const parseSignedAmount = value => {
+    const raw = String(value ?? '').trim();
+    if (!raw) return null;
+    const negative = /^\s*\(/.test(raw) || /^\s*-/.test(raw);
+    const normalized = raw.replace(/^(?:PHP|Php)\s*/i, '').replace(/[₱,\s()]/g, '').replace(/^[-+]/, '');
+    const number = Number(normalized);
+    if (!Number.isFinite(number)) return null;
+    return negative ? -Math.abs(number) : Math.abs(number);
+  };
+
+  let extractedSOA = null;
+  let autosweepData = { vehicles: [], soas: [], transactions: [] };
+
+  function getAccount() {
+    try {
+      const stored = JSON.parse(localStorage.getItem('logitechUser') || '{}');
+      return stored.account || stored.user || stored;
+    } catch (error) {
+      return {};
+    }
   }
-  if(section==='adjustments'){
-   const m=line.match(/(\d{6,})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(CREDIT OTHER|DEBIT OTHER)\s+\(?([\d,]+\.\d{2})\)?/i);
-   if(m){const debit=m[4].toUpperCase().startsWith('DEBIT');transactions.push({date:m[2],time:m[3],reference:m[1],type:debit?'Debit Adjustment':'Credit Adjustment',details:m[4].toUpperCase(),amount:parseSignedAmount(m[5])??(debit?-Number(m[5].replace(/,/g,'')):Number(m[5].replace(/,/g,''))),assignment:'',sourceLine:line});}
+
+  function getSessionToken() {
+    const account = getAccount();
+    return String(account.sessionToken || account.session_token || account.token || '').trim();
   }
-  if(section==='replenishment'){
-   const m=line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(AR\w+)\s+(.+?)\s+(CASH|CREDIT CARD|ONLINE|GCASH)\s+([\d,]+\.\d{2})\s*$/i);
-   if(m){transactions.push({date:m[1],time:m[2],reference:m[3],type:'Replenishment',details:(m[4]+' '+m[5]).trim(),amount:parseSignedAmount(m[6])??Number(m[6].replace(/,/g,'')),assignment:'',sourceLine:line});}
+
+  function getRole() {
+    const account = getAccount();
+    return String(account.role || account.ROLE || account.accountType || account.account_type || '').trim().toUpperCase();
   }
- }
- const totalUsage=valueAfter(text,'Total Usage')??valueAfter(text,'Grand Total Usage');
- const totalLoad=valueAfter(text,'Total Load/Top-up')??valueAfter(text,'Total Replenishment');
- const totalAdjustment=valueAfter(text,'Total Adjustment');
- return {period:period?period[1]+' - '+period[2]:'',tag:tag?.[1]||'',accountName:account?.[1]?.trim()||'',accountNumber:accountNo?.[1]||'',company,vehicle:match&&(!company||match.company===company)?match:null,previousBalance:valueAfter(text,'Last Statement Balance'),totalLoad,totalUsage,totalAdjustment,endingBalance:valueAfter(text,'Balance this Statement'),transactions,rawText:text};
-}
-async function readPDF(file){
- if(!window.pdfjsLib)await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','data-pdfjs-autosweep');
- if(!window.pdfjsLib)throw new Error('PDF reader library could not be loaded.');
- pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
- const data=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjsLib.getDocument({data}).promise,lines=[];
- for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent();lines.push(...groupItems(content.items));}
- return parseSOAText(lines);
-}
-function updateReviewState(){
- const rows=[...document.querySelectorAll('#asReviewRows tr')],assigned=rows.filter(r=>r.querySelector('select')?.value).length,total=rows.length,button=document.getElementById('asConfirmReview');
- const status=document.getElementById('asAssignmentStatus');if(status)status.textContent=assigned+' of '+total+' transactions assigned.';
- if(button)button.disabled=!total||assigned!==total||!extractedSOA?.vehicle||!extractedSOA?.period;
-}
-function renderReview(data){
- const companyEl=document.getElementById('asDetectedCompany'),periodEl=document.getElementById('asDetectedPeriod'),tagEl=document.getElementById('asDetectedTag'),vehicleEl=document.getElementById('asDetectedVehicle'),balanceEl=document.getElementById('asDetectedBalance');
- companyEl.textContent=data.company||data.accountName||'Not detected';periodEl.textContent=data.period||'Not detected';tagEl.textContent=data.tag||'Not detected';vehicleEl.textContent=data.vehicle?data.vehicle.plate:'No matching vehicle — map this Tag Number first';balanceEl.textContent=data.endingBalance==null?'Not detected':money(data.endingBalance);
- document.getElementById('asReviewCount').textContent=data.transactions.length+' transactions';
- document.getElementById('asSummaryGrid').innerHTML=[['Account Number',data.accountNumber||'—'],['Previous Balance',data.previousBalance==null?'—':money(data.previousBalance)],['Total Load / Top-up',data.totalLoad==null?'—':money(data.totalLoad)],['Total Usage',data.totalUsage==null?'—':money(data.totalUsage)],['Total Adjustment',data.totalAdjustment==null?'—':money(data.totalAdjustment)],['Balance This Statement',data.endingBalance==null?'—':money(data.endingBalance)]].map(x=>'<div><small>'+esc(x[0])+'</small><b>'+esc(x[1])+'</b></div>').join('');
- const warning=document.getElementById('asReviewWarning'),warnings=[];if(!data.period)warnings.push('Statement period was not detected. Check the PDF text or upload a clearer original PDF.');if(!data.tag)warnings.push('Autosweep Tag Number was not detected.');if(!data.vehicle)warnings.push('No vehicle mapping matched Tag Number '+(data.tag||'(missing)')+'. Add or correct this Tag Number in Vehicle Management before confirming.');if(!data.transactions.length)warnings.push('No transaction rows were extracted. Please check the PDF; scanned/image-only PDFs may need OCR support.');if(data.totalUsage!=null){const parsed=Math.abs(data.transactions.filter(t=>t.type==='Toll Usage').reduce((n,t)=>n+t.amount,0));if(Math.abs(parsed-data.totalUsage)>0.01)warnings.push('Extracted toll rows total '+money(parsed)+' but the SOA reports '+money(data.totalUsage)+'. Review the extracted rows.');}
- warning.hidden=!warnings.length;warning.innerHTML=warnings.map(x=>'• '+esc(x)).join('<br>');
- document.getElementById('asReviewRows').innerHTML=data.transactions.map((t,i)=>'<tr><td>'+esc(t.date+' '+t.time)+'</td><td>'+esc(t.reference)+'</td><td>'+esc(t.type)+'</td><td>'+esc(t.details)+'</td><td class="'+(t.amount<0?'negative':'positive')+'">'+money(t.amount)+'</td><td><select data-as-assignment="'+i+'"><option value="">Select associate</option><option value="ASSOCIATE_1">Associate 1</option><option value="ASSOCIATE_2">Associate 2</option><option value="SHARED">Shared (50/50)</option></select></td></tr>').join('');
- document.querySelectorAll('[data-as-assignment]').forEach(sel=>sel.addEventListener('change',()=>{data.transactions[Number(sel.dataset.asAssignment)].assignment=sel.value;updateReviewState();}));
- const card=document.getElementById('asReviewCard');card.hidden=false;document.getElementById('asSaveNotice').hidden=true;updateReviewState();
-}
-window.initializeAutosweep=function(){
- const root=document.querySelector('.autosweep-page');if(!root||root.dataset.ready)return;root.dataset.ready='1';
- const label=document.getElementById('activeCompanyLabel')?.textContent?.trim()||'GEMCOR';document.getElementById('asCompany').textContent=label;
- root.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{root.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));root.querySelectorAll('.as-view').forEach(v=>v.classList.toggle('active',v.id==='as-'+b.dataset.tab));}));
- const fileInput=document.getElementById('asSoaFile');
- fileInput?.addEventListener('change',e=>{const f=e.target.files?.[0];document.getElementById('asFileName').textContent=f?f.name:'No file selected';document.getElementById('asUploadMsg').textContent=f?'PDF selected. Click Read SOA to extract and review its contents.':'Select an Autosweep SOA PDF.';document.getElementById('asReviewCard').hidden=true;extractedSOA=null;});
- document.getElementById('asReview')?.addEventListener('click',async()=>{
-  const f=fileInput?.files?.[0],msg=document.getElementById('asUploadMsg');if(!f){msg.textContent='Please select an SOA PDF first.';return;}if(f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf')){msg.textContent='Please upload a PDF file.';return;}
-  const btn=document.getElementById('asReview');btn.disabled=true;btn.textContent='Reading PDF…';msg.textContent='Extracting statement details and transactions. Please wait…';
-  try{extractedSOA=await readPDF(f);renderReview(extractedSOA);msg.textContent='PDF reading complete. Review all extracted details and assignments below.';}
-  catch(err){console.error('Autosweep PDF extraction failed',err);msg.textContent='Unable to read this PDF: '+err.message;}
-  finally{btn.disabled=false;btn.textContent='Read SOA & Detect Vehicle';}
- });
- document.getElementById('asConfirmReview')?.addEventListener('click',async()=>{
-  if(!extractedSOA)return;
-  const notice=document.getElementById('asSaveNotice'),button=document.getElementById('asConfirmReview');
-  const dates=(extractedSOA.period||'').split(' - ');
-  if(dates.length!==2||extractedSOA.endingBalance==null){notice.hidden=false;notice.textContent='Cannot save: SOA period or ending balance is missing.';return;}
-  const account=(()=>{try{return JSON.parse(localStorage.getItem('logitechUser')||'{}')}catch(e){return {}}})();
-  const payload={company:extractedSOA.company==='GEMCOR'?'GREENMETAL':extractedSOA.company,accountName:extractedSOA.accountName,accountNumber:extractedSOA.accountNumber,tagNumber:extractedSOA.tag,periodStart:dates[0],periodEnd:dates[1],previousBalance:extractedSOA.previousBalance??0,totalLoad:extractedSOA.totalLoad??0,totalUsage:extractedSOA.totalUsage??0,totalAdjustment:extractedSOA.totalAdjustment??0,endingBalance:extractedSOA.endingBalance,transactions:extractedSOA.transactions.map(t=>({date:t.date,time:t.time,reference:t.reference,type:t.type,details:t.details,amount:t.amount,assignment:t.assignment}))};
-  button.disabled=true;button.textContent='Saving values…';notice.hidden=false;notice.textContent='Sending extracted values only. Original PDF is not included.';
-  try{
-   const response=await fetch('https://script.google.com/macros/s/AKfycbyC7CzJL5zRf607d9q_ru93UeAoeeZqkBZMDpKo-XQzKBrS6KKXRFQYMY7c8O9o9lrX/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'autosweepSaveSOA',data:Object.assign({},payload,{sessionToken:account.sessionToken||account.session_token||account.token||''})})});
-   const result=JSON.parse(await response.text());if(!response.ok||result.success!==true)throw new Error(result.message||result.error||'Autosweep save failed.');
-   notice.textContent='Saved successfully. '+result.transactionCount+' extracted transactions recorded for '+result.plateNumber+'. Original PDF was not stored.';
-   document.getElementById('asUploadMsg').textContent='Autosweep SOA saved to database.';
-   window.dispatchEvent(new CustomEvent('logistech:autosweep-saved',{detail:result}));
-  }catch(error){notice.textContent='Save failed: '+error.message+' Ensure the Autosweep Apps Script dispatcher is installed and deployed.';}
-  finally{button.disabled=false;button.textContent='Confirm & Save';}
- });
-};
+
+  async function callAutosweep(action, data) {
+    const token = getSessionToken();
+    if (!token) throw new Error('Your login session is missing. Please log out and log in again.');
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: action,
+        data: Object.assign({}, data || {}, { sessionToken: token })
+      })
+    });
+    const body = await response.text();
+    let result;
+    try {
+      result = JSON.parse(body);
+    } catch (error) {
+      throw new Error('The Apps Script returned an unreadable response. Check the Web App deployment.');
+    }
+    if (!response.ok || !result || result.success !== true) {
+      throw new Error((result && (result.message || result.error)) || 'Autosweep request failed.');
+    }
+    return result;
+  }
+
+  function companyFromName(name) {
+    const value = String(name || '').toUpperCase();
+    if (value.includes('GREENLIGHT') || /\bGPI\b/.test(value)) return 'GREENLIGHT';
+    if (value.includes('GREENMETAL') || /\bGEMCOR\b/.test(value)) return 'GREENMETAL';
+    return '';
+  }
+
+  function getMappings() {
+    const map = {};
+    document.querySelectorAll('#asVehicleRows tr[data-as-vehicle-row]').forEach(tr => {
+      const tag = String(tr.dataset.tag || '').replace(/\s/g, '');
+      const plate = tr.dataset.plate || '';
+      const company = tr.dataset.company || '';
+      if (/^\d{5,}$/.test(tag) && plate) map[tag] = { plate: plate, company: company };
+    });
+    return map;
+  }
+
+  function groupItems(items) {
+    const groups = [];
+    items.filter(item => item.str && item.str.trim())
+      .sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4])
+      .forEach(item => {
+        const y = item.transform[5];
+        let group = groups.find(entry => Math.abs(entry.y - y) < 2.2);
+        if (!group) {
+          group = { y: y, items: [] };
+          groups.push(group);
+        }
+        group.items.push(item);
+      });
+    return groups.sort((a, b) => b.y - a.y).map(group =>
+      group.items.sort((a, b) => a.transform[4] - b.transform[4])
+        .map(item => item.str).join(' ').replace(/\s+/g, ' ').trim()
+    );
+  }
+
+  function valueAfter(text, label) {
+    const expression = new RegExp(label + '\\s*:\\s*(\\(?\\s*(?:Php|PHP|₱)?\\s*[\\d,]+\\.\\d{2}\\s*\\)?)', 'i');
+    const match = text.match(expression);
+    return match ? parseSignedAmount(match[1]) : null;
+  }
+
+  function parseSOAText(lines) {
+    const text = lines.join('\n');
+    const period = text.match(/Period\s*:\s*(\d{2}\/\d{2}\/\d{4})\s*-\s*(\d{2}\/\d{2}\/\d{4})/i);
+    const tag = text.match(/Tag\s*Number\s*:\s*(\d{5,})/i);
+    const account = text.match(/Account\s*Name\s*:\s*([^\n]+)/i);
+    const accountNo = text.match(/Account\s*Number\s*:\s*(\d+)/i);
+    const mappings = getMappings();
+    const company = companyFromName(account && account[1]);
+    const match = tag ? mappings[tag[1]] : null;
+    const vehicle = match && (!company || match.company === company) ? match : null;
+    const transactions = [];
+    let reference = '';
+    let section = '';
+
+    for (const line of lines) {
+      if (/\bUsage\b/i.test(line) && !/Total Usage/i.test(line)) section = 'usage';
+      if (/\bAdjustments\b/i.test(line)) section = 'adjustments';
+      if (/\bReplenishment/i.test(line)) section = 'replenishment';
+
+      const referenceMatch = line.match(/Ref\s*No\.?\s*:\s*(\d+)/i);
+      if (referenceMatch) {
+        reference = referenceMatch[1];
+        section = 'usage';
+        continue;
+      }
+
+      if (section === 'usage') {
+        const dateMatch = line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})/);
+        const amountMatch = line.match(/(\(?[\d,]+\.\d{2}\)?)\s*$/);
+        if (dateMatch && amountMatch && !/^Total\s*:/i.test(line) && !/Grand Total Usage/i.test(line)) {
+          const amount = -Math.abs(parseSignedAmount(amountMatch[1]) || 0);
+          const details = line.slice(dateMatch.index + dateMatch[0].length, line.lastIndexOf(amountMatch[0])).trim();
+          transactions.push({
+            date: dateMatch[1], time: dateMatch[2], reference: reference,
+            type: 'Toll Usage', details: details || 'Toll transaction',
+            amount: amount, assignment: '', sourceLine: line
+          });
+        }
+      }
+
+      if (section === 'adjustments') {
+        const adjustment = line.match(/(\d{6,})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(CREDIT OTHER|DEBIT OTHER)\s+(\(?[\d,]+\.\d{2}\)?)/i);
+        if (adjustment) {
+          const isDebit = adjustment[4].toUpperCase().startsWith('DEBIT');
+          let amount = parseSignedAmount(adjustment[5]);
+          if (amount == null) amount = Number(adjustment[5].replace(/[(),]/g, ''));
+          if (isDebit && amount > 0) amount = -amount;
+          transactions.push({
+            date: adjustment[2], time: adjustment[3], reference: adjustment[1],
+            type: isDebit ? 'Debit Adjustment' : 'Credit Adjustment',
+            details: adjustment[4].toUpperCase(), amount: amount,
+            assignment: '', sourceLine: line
+          });
+        }
+      }
+
+      if (section === 'replenishment') {
+        const replenishment = line.match(/(\d{2}\/\d{2}\/\d{4})\s+(\d{1,2}:\d{2}:\d{2})\s+(AR\w+)\s+(.+?)\s+(GLOBE[_ ]GCASH|GCASH|CREDIT CARD|BANK TRANSFER|ONLINE|MAYA|CASH)\s+(\(?[\d,]+\.\d{2}\)?)\s*$/i);
+        if (replenishment) {
+          const amount = parseSignedAmount(replenishment[6]);
+          transactions.push({
+            date: replenishment[1], time: replenishment[2], reference: replenishment[3],
+            type: 'Replenishment',
+            details: (replenishment[4] + ' ' + replenishment[5]).trim(),
+            amount: amount == null ? 0 : amount, assignment: '', sourceLine: line
+          });
+        }
+      }
+    }
+
+    const totalUsageValue = valueAfter(text, 'Total Usage');
+    const grandUsageValue = valueAfter(text, 'Grand Total Usage');
+    const totalLoadValue = valueAfter(text, 'Total Load/Top-up') ?? valueAfter(text, 'Total Replenishment');
+    const adjustmentValue = valueAfter(text, 'Total Adjustment');
+
+    return {
+      period: period ? period[1] + ' - ' + period[2] : '',
+      tag: tag ? tag[1] : '',
+      accountName: account ? account[1].trim() : '',
+      accountNumber: accountNo ? accountNo[1] : '',
+      company: company,
+      vehicle: vehicle,
+      previousBalance: valueAfter(text, 'Last Statement Balance'),
+      totalLoad: totalLoadValue,
+      totalUsage: totalUsageValue == null ? (grandUsageValue == null ? null : Math.abs(grandUsageValue)) : Math.abs(totalUsageValue),
+      totalAdjustment: adjustmentValue,
+      endingBalance: valueAfter(text, 'Balance this Statement'),
+      transactions: transactions,
+      rawText: text
+    };
+  }
+
+  async function readPDF(file) {
+    if (!window.pdfjsLib) await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'data-pdfjs-autosweep');
+    if (!window.pdfjsLib) throw new Error('PDF reader library could not be loaded.');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await window.pdfjsLib.getDocument({ data: data }).promise;
+    const lines = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      lines.push(...groupItems(content.items));
+    }
+    return parseSOAText(lines);
+  }
+
+  function formatDate(value) {
+    const raw = String(value || '').trim();
+    const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return match[2] + '/' + match[3] + '/' + match[1];
+    return raw || '—';
+  }
+
+  function setMessage(id, message, isError) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    element.textContent = message || '';
+    element.classList.toggle('negative', !!isError);
+    element.classList.toggle('positive', !isError && !!message);
+  }
+
+  function renderOverview(data) {
+    const vehicles = data.vehicles || [];
+    const activeVehicles = vehicles.filter(vehicle => String(vehicle.status).toUpperCase() === 'ACTIVE');
+    const totalActual = activeVehicles.reduce((sum, vehicle) => sum + (Number(vehicle.actualBalance) || 0), 0);
+    const totalA1 = activeVehicles.reduce((sum, vehicle) => sum + (Number(vehicle.associate1Net) || 0), 0);
+    const totalA2 = activeVehicles.reduce((sum, vehicle) => sum + (Number(vehicle.associate2Net) || 0), 0);
+
+    document.getElementById('asVehicleCount').textContent = String(activeVehicles.length);
+    document.getElementById('asActual').textContent = money(totalActual);
+    document.getElementById('asA1').textContent = money(totalA1);
+    document.getElementById('asA2').textContent = money(totalA2);
+    document.getElementById('asA1').className = totalA1 < 0 ? 'negative' : 'positive';
+    document.getElementById('asA2').className = totalA2 < 0 ? 'negative' : 'positive';
+
+    const hasNegative = activeVehicles.some(vehicle =>
+      Number(vehicle.associate1Net) < 0 || Number(vehicle.associate2Net) < 0
+    );
+    const warning = document.getElementById('asNegativeWarning');
+    warning.hidden = !hasNegative;
+    warning.innerHTML = hasNegative
+      ? '<b>Negative associate balance detected</b><span>At least one vehicle has a negative net balance. Review the Associate Balances tab.</span>'
+      : '';
+
+    const body = document.getElementById('asVehicles');
+    if (!vehicles.length) {
+      body.innerHTML = '<tr><td colspan="7" class="as-empty-cell">No registered vehicles yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = vehicles.map(vehicle => {
+      const period = vehicle.periodStart && vehicle.periodEnd
+        ? formatDate(vehicle.periodStart) + ' – ' + formatDate(vehicle.periodEnd)
+        : 'No SOA yet';
+      return '<tr><td>' + esc(vehicle.plateNumber) + '</td><td>' + esc(vehicle.tagNumber) + '</td>' +
+        '<td>' + (vehicle.actualBalance == null ? '—' : money(vehicle.actualBalance)) + '</td>' +
+        '<td class="' + (Number(vehicle.associate1Net) < 0 ? 'negative' : 'positive') + '">' + money(vehicle.associate1Net) + '</td>' +
+        '<td class="' + (Number(vehicle.associate2Net) < 0 ? 'negative' : 'positive') + '">' + money(vehicle.associate2Net) + '</td>' +
+        '<td>' + money(vehicle.unassignedNet) + '</td><td>' + esc(period) + '</td></tr>';
+    }).join('');
+  }
+
+  function renderVehicleManagement(data) {
+    const body = document.getElementById('asVehicleRows');
+    const vehicles = data.vehicles || [];
+    if (!vehicles.length) {
+      body.innerHTML = '<tr><td colspan="4" class="as-empty-cell">No vehicle mappings saved yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = vehicles.map(vehicle =>
+      '<tr data-as-vehicle-row data-tag="' + esc(vehicle.tagNumber) + '" data-plate="' + esc(vehicle.plateNumber) + '" data-company="' + esc(vehicle.company) + '">' +
+      '<td>' + esc(vehicle.plateNumber) + '</td><td>' + esc(vehicle.tagNumber) + '</td><td>' + esc(vehicle.company) + '</td>' +
+      '<td class="' + (String(vehicle.status).toUpperCase() === 'ACTIVE' ? 'positive' : 'negative') + '">' + esc(vehicle.status) + '</td></tr>'
+    ).join('');
+  }
+
+  function renderBalances(data) {
+    const vehicles = data.vehicles || [];
+    const transactions = data.transactions || [];
+    const byTag = {};
+    transactions.forEach(transaction => {
+      const tag = String(transaction.tagNumber);
+      if (!byTag[tag]) byTag[tag] = {
+        a1Credit: 0, a1Debit: 0, a2Credit: 0, a2Debit: 0
+      };
+      const share1 = Number(transaction.associate1Share) || 0;
+      const share2 = Number(transaction.associate2Share) || 0;
+      if (share1 >= 0) byTag[tag].a1Credit += share1;
+      else byTag[tag].a1Debit += Math.abs(share1);
+      if (share2 >= 0) byTag[tag].a2Credit += share2;
+      else byTag[tag].a2Debit += Math.abs(share2);
+    });
+
+    const rows = [];
+    vehicles.forEach(vehicle => {
+      const balance = byTag[String(vehicle.tagNumber)] || { a1Credit: 0, a1Debit: 0, a2Credit: 0, a2Debit: 0 };
+      [
+        { name: 'Associate 1', credit: balance.a1Credit, debit: balance.a1Debit, net: balance.a1Credit - balance.a1Debit },
+        { name: 'Associate 2', credit: balance.a2Credit, debit: balance.a2Debit, net: balance.a2Credit - balance.a2Debit }
+      ].forEach(item => {
+        rows.push('<tr><td>' + item.name + '</td><td>' + esc(vehicle.plateNumber) + '</td>' +
+          '<td class="positive">' + money(item.credit) + '</td><td class="negative">' + money(-item.debit) + '</td>' +
+          '<td class="' + (item.net < 0 ? 'negative' : 'positive') + '">' + money(item.net) + '</td>' +
+          '<td class="' + (item.net < 0 ? 'negative' : 'positive') + '">' + (item.net < 0 ? 'Negative' : 'Positive') + '</td></tr>');
+      });
+    });
+    document.getElementById('asBalanceRows').innerHTML = rows.length
+      ? rows.join('')
+      : '<tr><td colspan="6" class="as-empty-cell">No associate transactions yet.</td></tr>';
+  }
+
+  function renderHistory(data) {
+    const soas = (data.soas || []).slice().sort((a, b) => String(b.periodEnd).localeCompare(String(a.periodEnd)));
+    document.getElementById('asHistoryRows').innerHTML = soas.length
+      ? soas.map(soa => '<tr><td>' + esc(soa.plateNumber) + '</td><td>' + esc(soa.tagNumber) + '</td>' +
+        '<td>' + esc(formatDate(soa.periodStart) + ' – ' + formatDate(soa.periodEnd)) + '</td>' +
+        '<td>' + money(soa.previousBalance) + '</td><td>' + money(soa.totalLoad) + '</td>' +
+        '<td>' + money(soa.totalUsage) + '</td><td>' + money(soa.totalAdjustment) + '</td>' +
+        '<td>' + money(soa.endingBalance) + '</td><td>' + esc(soa.transactionCount) + '</td></tr>').join('')
+      : '<tr><td colspan="9" class="as-empty-cell">No SOA records saved yet.</td></tr>';
+  }
+
+  function renderAll(data) {
+    autosweepData = data || { vehicles: [], soas: [], transactions: [] };
+    const label = document.getElementById('activeCompanyLabel');
+    const company = String(autosweepData.company || '').toUpperCase();
+    document.getElementById('asCompany').textContent =
+      company === 'GREENLIGHT' ? 'GREENLIGHT / GPI' : 'GEMCOR';
+    if (label && company) label.textContent = company === 'GREENLIGHT' ? 'GREENLIGHT' : 'GEMCOR';
+    renderVehicleManagement(autosweepData);
+    renderOverview(autosweepData);
+    renderBalances(autosweepData);
+    renderHistory(autosweepData);
+  }
+
+  async function loadData() {
+    const data = await callAutosweep('autosweepGetData', {});
+    renderAll(data);
+    return data;
+  }
+
+  function updateReviewState() {
+    const rows = Array.from(document.querySelectorAll('#asReviewRows tr'));
+    const assigned = rows.filter(row => row.querySelector('select') && row.querySelector('select').value).length;
+    const total = rows.length;
+    const button = document.getElementById('asConfirmReview');
+    const status = document.getElementById('asAssignmentStatus');
+    if (status) status.textContent = assigned + ' of ' + total + ' transactions assigned.';
+    if (button) button.disabled = !total || assigned !== total || !extractedSOA ||
+      !extractedSOA.vehicle || !extractedSOA.period || extractedSOA.endingBalance == null;
+  }
+
+  function renderReview(data) {
+    document.getElementById('asDetectedCompany').textContent = data.accountName || 'Not detected';
+    document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
+    document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
+    document.getElementById('asDetectedVehicle').textContent = data.vehicle
+      ? data.vehicle.plate : 'No matching vehicle — add this Tag Number in Vehicle Management.';
+    document.getElementById('asDetectedBalance').textContent =
+      data.endingBalance == null ? 'Not detected' : money(data.endingBalance);
+    document.getElementById('asReviewCount').textContent = data.transactions.length + ' transactions';
+
+    const summary = [
+      ['Account Number', data.accountNumber || '—'],
+      ['Previous Balance', data.previousBalance == null ? '—' : money(data.previousBalance)],
+      ['Total Load / Top-up', data.totalLoad == null ? '—' : money(data.totalLoad)],
+      ['Total Usage', data.totalUsage == null ? '—' : money(data.totalUsage)],
+      ['Total Adjustment', data.totalAdjustment == null ? '—' : money(data.totalAdjustment)],
+      ['Ending Balance', data.endingBalance == null ? '—' : money(data.endingBalance)]
+    ];
+    document.getElementById('asSummaryGrid').innerHTML = summary.map(item =>
+      '<div><small>' + esc(item[0]) + '</small><b>' + esc(item[1]) + '</b></div>'
+    ).join('');
+
+    const warnings = [];
+    if (!data.company) warnings.push('The SOA account name does not identify GEMCOR or GREENLIGHT.');
+    if (!data.period) warnings.push('Statement period was not detected.');
+    if (!data.tag) warnings.push('Autosweep Tag Number was not detected.');
+    if (!data.vehicle) warnings.push('No active vehicle mapping matched this Tag Number.');
+    if (!data.transactions.length) warnings.push('No transaction rows were extracted. Scanned PDFs may require OCR.');
+    if (data.totalUsage != null) {
+      const extractedUsage = Math.abs(data.transactions.filter(item => /TOLL|USAGE/i.test(item.type))
+        .reduce((sum, item) => sum + Number(item.amount || 0), 0));
+      if (Math.abs(extractedUsage - data.totalUsage) > 0.01) {
+        warnings.push('Extracted toll rows total ' + money(extractedUsage) + ' but the SOA reports ' + money(data.totalUsage) + '. Review before saving.');
+      }
+    }
+    const warning = document.getElementById('asReviewWarning');
+    warning.hidden = !warnings.length;
+    warning.textContent = warnings.join(' • ');
+
+    document.getElementById('asReviewRows').innerHTML = data.transactions.map((transaction, index) =>
+      '<tr><td>' + esc(transaction.date + ' ' + transaction.time) + '</td>' +
+      '<td>' + esc(transaction.reference) + '</td><td>' + esc(transaction.type) + '</td>' +
+      '<td>' + esc(transaction.details) + '</td><td class="' + (transaction.amount < 0 ? 'negative' : 'positive') + '">' +
+      money(transaction.amount) + '</td><td><select data-as-assignment="' + index + '">' +
+      '<option value="">Select associate</option><option value="ASSOCIATE_1">Associate 1</option>' +
+      '<option value="ASSOCIATE_2">Associate 2</option><option value="SHARED">Shared (50/50)</option></select></td></tr>'
+    ).join('');
+
+    document.querySelectorAll('[data-as-assignment]').forEach(select => {
+      select.addEventListener('change', () => {
+        data.transactions[Number(select.dataset.asAssignment)].assignment = select.value;
+        updateReviewState();
+      });
+    });
+    document.getElementById('asReviewCard').hidden = false;
+    document.getElementById('asSaveNotice').hidden = true;
+    updateReviewState();
+  }
+
+  window.initializeAutosweep = function () {
+    const root = document.querySelector('.autosweep-page');
+    if (!root || root.dataset.ready === 'true') return;
+    root.dataset.ready = 'true';
+
+    const companyLabel = document.getElementById('activeCompanyLabel');
+    if (companyLabel) document.getElementById('asCompany').textContent = companyLabel.textContent.trim();
+
+    root.querySelectorAll('[data-tab]').forEach(button => {
+      button.addEventListener('click', () => {
+        root.querySelectorAll('[data-tab]').forEach(item => item.classList.toggle('active', item === button));
+        root.querySelectorAll('.as-view').forEach(view => view.classList.toggle('active', view.id === 'as-' + button.dataset.tab));
+      });
+    });
+
+    const role = getRole();
+    if (!['ADMIN', 'LOGISTICS'].includes(role)) {
+      document.getElementById('asConnectionStatus').textContent = 'Autosweep Monitoring is available to ADMIN and LOGISTICS accounts only.';
+      document.getElementById('asConnectionStatus').classList.add('negative');
+      root.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+      return;
+    }
+
+    const vehicleForm = document.getElementById('asVehicleForm');
+    vehicleForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.getElementById('asSaveVehicle');
+      button.disabled = true;
+      setMessage('asVehicleMessage', 'Saving vehicle mapping…', false);
+      try {
+        await callAutosweep('autosweepSaveVehicle', {
+          plateNumber: document.getElementById('asPlateNumber').value,
+          tagNumber: document.getElementById('asTagNumber').value,
+          status: document.getElementById('asVehicleStatus').value
+        });
+        vehicleForm.reset();
+        document.getElementById('asVehicleStatus').value = 'ACTIVE';
+        await loadData();
+        setMessage('asVehicleMessage', 'Vehicle mapping saved successfully.', false);
+      } catch (error) {
+        setMessage('asVehicleMessage', error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    const fileInput = document.getElementById('asSoaFile');
+    fileInput.addEventListener('change', event => {
+      const file = event.target.files && event.target.files[0];
+      document.getElementById('asFileName').textContent = file ? file.name : 'No file selected';
+      document.getElementById('asUploadMsg').textContent = file
+        ? 'PDF selected. Click Read SOA to extract and review its contents.'
+        : 'Select an Autosweep SOA PDF.';
+      document.getElementById('asReviewCard').hidden = true;
+      extractedSOA = null;
+    });
+
+    document.getElementById('asReview').addEventListener('click', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      const message = document.getElementById('asUploadMsg');
+      if (!file) { message.textContent = 'Please select an SOA PDF first.'; return; }
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        message.textContent = 'Please upload a PDF file.';
+        return;
+      }
+      const button = document.getElementById('asReview');
+      button.disabled = true;
+      button.textContent = 'Reading PDF…';
+      message.textContent = 'Extracting statement details and transactions. Please wait…';
+      try {
+        extractedSOA = await readPDF(file);
+        renderReview(extractedSOA);
+        message.textContent = 'PDF reading complete. Review the extracted details and assign all transactions.';
+      } catch (error) {
+        console.error('Autosweep PDF extraction failed', error);
+        message.textContent = 'Unable to read this PDF: ' + error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Read SOA & Detect Vehicle';
+      }
+    });
+
+    document.getElementById('asConfirmReview').addEventListener('click', async () => {
+      if (!extractedSOA) return;
+      const notice = document.getElementById('asSaveNotice');
+      const button = document.getElementById('asConfirmReview');
+      const dates = (extractedSOA.period || '').split(' - ');
+      if (dates.length !== 2 || extractedSOA.endingBalance == null || !extractedSOA.vehicle) {
+        notice.hidden = false;
+        notice.textContent = 'Cannot save: verify the statement period, ending balance, and active Tag Number to Plate mapping.';
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Saving values…';
+      notice.hidden = false;
+      notice.textContent = 'Sending extracted values only. The original PDF is not included.';
+      try {
+        const result = await callAutosweep('autosweepSaveSOA', {
+          accountName: extractedSOA.accountName,
+          accountNumber: extractedSOA.accountNumber,
+          tagNumber: extractedSOA.tag,
+          periodStart: dates[0],
+          periodEnd: dates[1],
+          previousBalance: extractedSOA.previousBalance ?? 0,
+          totalLoad: extractedSOA.totalLoad ?? 0,
+          totalUsage: extractedSOA.totalUsage ?? 0,
+          totalAdjustment: extractedSOA.totalAdjustment ?? 0,
+          endingBalance: extractedSOA.endingBalance,
+          transactions: extractedSOA.transactions.map(transaction => ({
+            date: transaction.date,
+            time: transaction.time,
+            reference: transaction.reference,
+            type: transaction.type,
+            details: transaction.details,
+            amount: transaction.amount,
+            assignment: transaction.assignment
+          }))
+        });
+        notice.textContent = 'Saved successfully. ' + result.transactionCount +
+          ' transactions recorded for ' + result.plateNumber + '. Original PDF was not stored.';
+        document.getElementById('asUploadMsg').textContent = 'Autosweep SOA saved to the active company database.';
+        await loadData();
+        window.dispatchEvent(new CustomEvent('logistech:autosweep-saved', { detail: result }));
+      } catch (error) {
+        notice.textContent = 'Save failed: ' + error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Confirm & Save';
+      }
+    });
+
+    (async function bootstrap() {
+      const status = document.getElementById('asConnectionStatus');
+      status.textContent = 'Connecting to the active company database…';
+      try {
+        if (role === 'ADMIN') {
+          const setup = await callAutosweep('autosweepSetupSheets', {});
+          if (setup.created && setup.created.length) {
+            status.textContent = 'Database connected. Created: ' + setup.created.join(', ');
+          }
+        }
+        const data = await loadData();
+        status.textContent = 'Connected to ' + data.company + ' • ' + data.databaseEnvironment + ' database.';
+        status.classList.remove('negative');
+        status.classList.add('positive');
+      } catch (error) {
+        status.textContent = 'Database connection failed: ' + error.message;
+        status.classList.remove('positive');
+        status.classList.add('negative');
+      }
+    })();
+  };
 })();
