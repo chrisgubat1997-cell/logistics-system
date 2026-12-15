@@ -17,6 +17,10 @@ var AUTOSWEEP_SHEETS_ = {
   transactions: {
     name: "AUTOSWEEP_TRANSACTIONS",
     headers: ["TRANSACTION_ID","SOA_ID","COMPANY","TAG_NUMBER","PLATE_NUMBER","TRANSACTION_DATE","TRANSACTION_TIME","REFERENCE_NUMBER","TRANSACTION_TYPE","DESCRIPTION","AMOUNT","ASSIGNMENT","ASSOCIATE_1_SHARE","ASSOCIATE_2_SHARE","CREATED_AT"]
+  },
+  adjustments: {
+    name: "AUTOSWEEP_BALANCE_ADJUSTMENTS",
+    headers: ["ADJUSTMENT_ID","TAG_NUMBER","PLATE_NUMBER","EFFECTIVE_DATE","ASSIGNMENT","ASSOCIATE_1_AMOUNT","ASSOCIATE_2_AMOUNT","REMARKS","CREATED_BY","CREATED_AT"]
   }
 };
 
@@ -274,6 +278,58 @@ function autosweepSaveSOAApi_(payload) {
   };
 }
 
+function autosweepSaveBalanceAdjustmentApi_(payload) {
+  var account = authorizeRole_(payload, ["ADMIN"]);
+  var sheets = autosweepRequireSheets_();
+  var tag = autosweepText_(payload.tagNumber, "Autosweep tag number", 40).replace(/\s/g, "");
+  var effectiveDate = autosweepDate_(payload.effectiveDate, "balance effective");
+  var assignment = String(payload.assignment || "").trim().toUpperCase();
+  if (["ASSOCIATE_1", "ASSOCIATE_2", "SHARED"].indexOf(assignment) < 0) {
+    throw new Error("Select a valid associate assignment.");
+  }
+  var amount = autosweepMoney_(payload.amount, "opening balance");
+  var remarks = autosweepText_(payload.remarks, "remarks", 500);
+  var vehicles = autosweepRows_(sheets.vehicles);
+  var vehicle = null;
+  vehicles.forEach(function(row) {
+    if (String(row[3]).replace(/\s/g, "") === tag && String(row[4]).toUpperCase() === "ACTIVE") {
+      vehicle = { plateNumber: String(row[2]) };
+    }
+  });
+  if (!vehicle) throw new Error("No active vehicle mapping was found for Tag Number " + tag + ".");
+
+  var share1 = assignment === "ASSOCIATE_1" ? amount : 0;
+  var share2 = assignment === "ASSOCIATE_2" ? amount : 0;
+  if (assignment === "SHARED") {
+    share1 = Math.round((amount / 2) * 100) / 100;
+    share2 = Math.round((amount - share1) * 100) / 100;
+  }
+
+  var now = new Date();
+  var row = [
+    Utilities.getUuid(), tag, vehicle.plateNumber, effectiveDate, assignment,
+    share1, share2, remarks, account.username, now
+  ];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    sheets.adjustments.appendRow(row);
+  } finally {
+    lock.releaseLock();
+  }
+
+  return {
+    success: true,
+    plateNumber: vehicle.plateNumber,
+    tagNumber: tag,
+    effectiveDate: effectiveDate,
+    assignment: assignment,
+    associate1Amount: share1,
+    associate2Amount: share2,
+    savedBy: account.username
+  };
+}
+
 function autosweepGetDataApi_(payload) {
   authorizeRole_(payload, ["ADMIN", "LOGISTICS"]);
   var company = autosweepActiveCompany_();
@@ -282,6 +338,7 @@ function autosweepGetDataApi_(payload) {
   var vehicles = autosweepRows_(sheets.vehicles);
   var soas = autosweepRows_(sheets.soa);
   var transactions = autosweepRows_(sheets.transactions);
+  var adjustments = autosweepRows_(sheets.adjustments);
 
   var latestByTag = {};
   soas.forEach(function(row) {
@@ -289,9 +346,26 @@ function autosweepGetDataApi_(payload) {
     if (!latestByTag[key] || String(row[7]) > String(latestByTag[key][7])) latestByTag[key] = row;
   });
 
+  var latestAdjustmentByTag = {};
+  adjustments.forEach(function(row) {
+    var key = String(row[1]);
+    var current = latestAdjustmentByTag[key];
+    var candidateDate = String(row[3] || "");
+    var currentDate = current ? String(current[3] || "") : "";
+    var candidateCreated = row[9] instanceof Date ? row[9].getTime() : new Date(row[9]).getTime();
+    var currentCreated = current ? (current[9] instanceof Date ? current[9].getTime() : new Date(current[9]).getTime()) : -1;
+    if (!current || candidateDate > currentDate || (candidateDate === currentDate && candidateCreated >= currentCreated)) {
+      latestAdjustmentByTag[key] = row;
+    }
+  });
+
   var balancesByVehicle = {};
   transactions.forEach(function(row) {
     var key = String(row[3]);
+    var baseline = latestAdjustmentByTag[key];
+    // Opening balance already includes activity through its effective date.
+    // Only transactions dated after that date are added to the baseline.
+    if (baseline && String(row[5] || "") <= String(baseline[3] || "")) return;
     if (!balancesByVehicle[key]) balancesByVehicle[key] = { associate1: 0, associate2: 0, unassigned: 0 };
     if (String(row[11]) === "ASSOCIATE_1") balancesByVehicle[key].associate1 += Number(row[12]) || 0;
     else if (String(row[11]) === "ASSOCIATE_2") balancesByVehicle[key].associate2 += Number(row[13]) || 0;
@@ -306,14 +380,23 @@ function autosweepGetDataApi_(payload) {
     company: company,
     databaseEnvironment: getDatabaseEnvironment_(),
     vehicles: vehicles.map(function(row) {
-      var balance = balancesByVehicle[String(row[3])] || { associate1: 0, associate2: 0, unassigned: 0 };
-      var soa = latestByTag[String(row[3])];
+      var tagKey = String(row[3]);
+      var balance = balancesByVehicle[tagKey] || { associate1: 0, associate2: 0, unassigned: 0 };
+      var soa = latestByTag[tagKey];
+      var baseline = latestAdjustmentByTag[tagKey] || null;
+      var opening1 = baseline ? Number(baseline[5]) || 0 : 0;
+      var opening2 = baseline ? Number(baseline[6]) || 0 : 0;
       return {
         vehicleId: row[0], company: row[1], plateNumber: row[2], tagNumber: row[3], status: row[4],
         actualBalance: soa ? Number(soa[12]) || 0 : null,
         periodStart: soa ? soa[6] : "", periodEnd: soa ? soa[7] : "",
-        associate1Net: Math.round(balance.associate1 * 100) / 100,
-        associate2Net: Math.round(balance.associate2 * 100) / 100,
+        associate1Net: Math.round((opening1 + balance.associate1) * 100) / 100,
+        associate2Net: Math.round((opening2 + balance.associate2) * 100) / 100,
+        openingAssociate1: opening1,
+        openingAssociate2: opening2,
+        balanceAsOfDate: baseline ? baseline[3] : "",
+        balanceAssignment: baseline ? baseline[4] : "",
+        balanceRemarks: baseline ? baseline[7] : "",
         unassignedNet: Math.round(balance.unassigned * 100) / 100
       };
     }),
@@ -343,6 +426,7 @@ function handleAutosweepAction_(action, payload) {
     if (action === "autosweepSetupSheets") return autosweepSetupSheetsApi_(payload);
     if (action === "autosweepSaveVehicle") return autosweepSaveVehicleApi_(payload);
     if (action === "autosweepSaveSOA") return autosweepSaveSOAApi_(payload);
+    if (action === "autosweepSaveBalanceAdjustment") return autosweepSaveBalanceAdjustmentApi_(payload);
     if (action === "autosweepGetData") return autosweepGetDataApi_(payload);
     return { success: false, error: "Unknown Autosweep action: " + action };
   } catch (error) {
