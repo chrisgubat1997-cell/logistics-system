@@ -285,12 +285,12 @@
     const body = document.getElementById('asVehicleRows');
     const vehicles = data.vehicles || [];
     if (!vehicles.length) {
-      body.innerHTML = '<tr><td colspan="4" class="as-empty-cell">No vehicle mappings saved yet.</td></tr>';
+      body.innerHTML = '<tr><td colspan="3" class="as-empty-cell">No vehicle mappings saved yet.</td></tr>';
       return;
     }
     body.innerHTML = vehicles.map(vehicle =>
-      '<tr data-as-vehicle-row data-tag="' + esc(vehicle.tagNumber) + '" data-plate="' + esc(vehicle.plateNumber) + '" data-company="' + esc(vehicle.company) + '">' +
-      '<td>' + esc(vehicle.plateNumber) + '</td><td>' + esc(vehicle.tagNumber) + '</td><td>' + esc(vehicle.company) + '</td>' +
+      '<tr data-as-vehicle-row data-tag="' + esc(vehicle.tagNumber) + '" data-plate="' + esc(vehicle.plateNumber) + '">' +
+      '<td>' + esc(vehicle.plateNumber) + '</td><td>' + esc(vehicle.tagNumber) + '</td>' +
       '<td class="' + (String(vehicle.status).toUpperCase() === 'ACTIVE' ? 'positive' : 'negative') + '">' + esc(vehicle.status) + '</td></tr>'
     ).join('');
   }
@@ -343,9 +343,6 @@
 
   function renderAll(data) {
     autosweepData = data || { vehicles: [], soas: [], transactions: [] };
-    const company = String(autosweepData.company || '').toUpperCase();
-    document.getElementById('asCompany').textContent =
-      company === 'GREENLIGHT' ? 'GREENLIGHT / GPI' : 'GEMCOR';
     renderVehicleManagement(autosweepData);
     renderOverview(autosweepData);
     renderBalances(autosweepData);
@@ -363,7 +360,7 @@
     try {
       const data = await loadData();
       if (status) {
-        status.textContent = 'Connected to ' + data.company + ' • ' + data.databaseEnvironment + ' database.';
+        status.textContent = 'Database connected • ' + data.databaseEnvironment + ' environment.';
         status.classList.remove('negative');
         status.classList.add('positive');
       }
@@ -390,7 +387,6 @@
   }
 
   function renderReview(data) {
-    document.getElementById('asDetectedCompany').textContent = data.accountName || 'Not detected';
     document.getElementById('asDetectedPeriod').textContent = data.period || 'Not detected';
     document.getElementById('asDetectedTag').textContent = data.tag || 'Not detected';
     document.getElementById('asDetectedVehicle').textContent = data.vehicle
@@ -412,7 +408,6 @@
     ).join('');
 
     const warnings = [];
-    if (!data.company) warnings.push('The SOA account name does not identify GEMCOR or GREENLIGHT.');
     if (!data.period) warnings.push('Statement period was not detected.');
     if (!data.tag) warnings.push('Autosweep Tag Number was not detected.');
     if (!data.vehicle) warnings.push('No active vehicle mapping matched this Tag Number.');
@@ -456,9 +451,6 @@
       return;
     }
     root.dataset.ready = 'true';
-
-    const companyLabel = document.getElementById('activeCompanyLabel');
-    if (companyLabel) document.getElementById('asCompany').textContent = companyLabel.textContent.trim();
 
     root.querySelectorAll('[data-tab]').forEach(button => {
       button.addEventListener('click', () => {
@@ -594,7 +586,7 @@
           }
         }
         const data = await loadData();
-        status.textContent = 'Connected to ' + data.company + ' • ' + data.databaseEnvironment + ' database.';
+        status.textContent = 'Database connected • ' + data.databaseEnvironment + ' environment.';
         status.classList.remove('negative');
         status.classList.add('positive');
       } catch (error) {
