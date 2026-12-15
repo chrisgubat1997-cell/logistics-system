@@ -103,11 +103,17 @@ function autosweepDate_(value, label) {
   throw new Error("Invalid " + label + " date: " + input);
 }
 
+function autosweepCanonicalCompany_(value) {
+  var company = String(value || "").trim().toUpperCase();
+  if (company === "GEMCOR" || company === "GREENMETAL" || company.indexOf("GREENMETAL") >= 0) return "GREENMETAL";
+  if (company === "GPI" || company === "GREENLIGHT" || company.indexOf("GREENLIGHT") >= 0) return "GREENLIGHT";
+  return company;
+}
+
 function autosweepAccountMatchesCompany_(accountName, company) {
-  var value = String(accountName || "").toUpperCase();
-  if (company === "GREENLIGHT") return value.indexOf("GREENLIGHT") >= 0 || /\bGPI\b/.test(value);
-  if (company === "GREENMETAL") return value.indexOf("GREENMETAL") >= 0 || /\bGEMCOR\b/.test(value);
-  return false;
+  var accountCompany = autosweepCanonicalCompany_(accountName);
+  var activeCompany = autosweepCanonicalCompany_(company);
+  return !!accountCompany && accountCompany === activeCompany;
 }
 
 function autosweepSetupSheetsApi_(payload) {
