@@ -437,11 +437,26 @@
         data.selectedPlateNumber = selected ? selected.plateNumber : '';
         data.selectedVehicle = selected || null;
         data.vehicle = selected ? { plate: selected.plateNumber } : null;
+
+        // Manual plate selection is the fallback source of truth for the tag:
+        // read the registered Tag Number from the shared Autosweep vehicle database.
+        data.tag = selected ? String(selected.tagNumber || '').replace(/\\s/g, '') : '';
+        const detectedTag = document.getElementById('asDetectedTag');
+        if (detectedTag) detectedTag.textContent = data.tag || 'No Tag Number registered for this plate';
         data.systemPreviousBalance = selected && selected.systemBalance != null ? Number(selected.systemBalance) : null;
         data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
           data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
         ) * 100) / 100;
         document.getElementById('asDetectedVehicle').textContent = selected ? selected.plateNumber + ' (Manual selection)' : 'Please select a registered plate.';
+        const warning = document.getElementById('asReviewWarning');
+        if (warning && selected) {
+          warning.textContent = warning.textContent
+            .split(' • ')
+            .filter(message => message !== 'Autosweep Tag Number was not detected.' &&
+              message !== 'Select the correct registered plate manually before saving.')
+            .join(' • ');
+          warning.hidden = !warning.textContent;
+        }
         updateReviewSummary(data);
         updateReviewState();
       };
