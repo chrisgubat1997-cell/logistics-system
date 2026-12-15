@@ -1,7 +1,8 @@
 /**
  * LOGIS-TECH SYSTEM — AUTOSWEEP MONITORING
- * Uses the authenticated active company database through getDatabase().
- * No separate spreadsheet ID or uploaded PDF is used.
+ * Uses one shared Autosweep spreadsheet across GEMCOR and GREENLIGHT.
+ * LIVE and DEMO remain isolated through separate configuration IDs.
+ * Uploaded PDFs are parsed client-side and are not stored.
  */
 
 var AUTOSWEEP_SHEETS_ = {
@@ -27,7 +28,16 @@ function autosweepActiveCompany_() {
 }
 
 function autosweepDatabase_() {
-  return getDatabase();
+  var environment = getDatabaseEnvironment_();
+  var spreadsheetId = environment === "DEMO"
+    ? CONFIG.DEMO_AUTOSWEEP_SHARED_DATABASE_SPREADSHEET_ID
+    : CONFIG.AUTOSWEEP_SHARED_DATABASE_SPREADSHEET_ID;
+
+  if (!spreadsheetId) {
+    throw new Error("AUTOSWEEP_DATABASE_NOT_CONFIGURED: The shared Autosweep database is not configured for " + environment + " mode.");
+  }
+
+  return SpreadsheetApp.openById(spreadsheetId);
 }
 
 function autosweepEnsureSheets_() {
@@ -134,10 +144,12 @@ function autosweepSaveVehicleApi_(payload) {
   var rows = autosweepRows_(sheets.vehicles);
   var rowIndex = -1;
   rows.forEach(function(row, index) {
-    if (String(row[1]) === company && String(row[3]) === tag) rowIndex = index + 2;
+    if (String(row[3]).replace(/\s/g, "") === tag) rowIndex = index + 2;
   });
-  var duplicatePlate = rows.some(function(row, index) {
-    return String(row[1]) === company && String(row[2]).toUpperCase() === plate && String(row[3]) !== tag && String(row[4]).toUpperCase() === "ACTIVE";
+  var duplicatePlate = rows.some(function(row) {
+    return String(row[2]).toUpperCase() === plate &&
+      String(row[3]).replace(/\s/g, "") !== tag &&
+      String(row[4]).toUpperCase() === "ACTIVE";
   });
   if (duplicatePlate) throw new Error("This plate number is already mapped to another active Autosweep tag.");
 
@@ -145,7 +157,7 @@ function autosweepSaveVehicleApi_(payload) {
   var existing = rowIndex > 0 ? sheets.vehicles.getRange(rowIndex, 1, 1, 7).getValues()[0] : null;
   var record = [
     existing ? existing[0] : Utilities.getUuid(),
-    company,
+    existing ? existing[1] : company,
     plate,
     tag,
     status,
@@ -178,7 +190,7 @@ function autosweepSaveSOAApi_(payload) {
   var vehicleRows = autosweepRows_(sheets.vehicles);
   var vehicle = null;
   vehicleRows.forEach(function(row) {
-    if (String(row[1]) === company && String(row[3]) === tag && String(row[4]).toUpperCase() === "ACTIVE") {
+    if (String(row[3]).replace(/\s/g, "") === tag && String(row[4]).toUpperCase() === "ACTIVE") {
       vehicle = { plateNumber: String(row[2]) };
     }
   });
@@ -216,8 +228,7 @@ function autosweepSaveSOAApi_(payload) {
   try {
     var existingSoas = autosweepRows_(sheets.soa);
     var duplicate = existingSoas.some(function(row) {
-      return String(row[1]) === company &&
-        String(row[4]) === tag &&
+      return String(row[4]) === tag &&
         String(row[6]) === periodStart &&
         String(row[7]) === periodEnd;
     });
@@ -267,9 +278,10 @@ function autosweepGetDataApi_(payload) {
   authorizeRole_(payload, ["ADMIN", "LOGISTICS"]);
   var company = autosweepActiveCompany_();
   var sheets = autosweepRequireSheets_();
-  var vehicles = autosweepRows_(sheets.vehicles).filter(function(row) { return String(row[1]) === company; });
-  var soas = autosweepRows_(sheets.soa).filter(function(row) { return String(row[1]) === company; });
-  var transactions = autosweepRows_(sheets.transactions).filter(function(row) { return String(row[2]) === company; });
+  // All authorized GEMCOR and GREENLIGHT logistics accounts read the same shared records.
+  var vehicles = autosweepRows_(sheets.vehicles);
+  var soas = autosweepRows_(sheets.soa);
+  var transactions = autosweepRows_(sheets.transactions);
 
   var latestByTag = {};
   soas.forEach(function(row) {
