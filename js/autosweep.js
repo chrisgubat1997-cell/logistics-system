@@ -439,7 +439,7 @@
     const soa = (autosweepData.soas || []).find(item => String(item.soaId) === String(soaId));
     if (!soa) return;
 
-    // The printout is scoped to the company/account currently selected by the logged-in user.
+    // Print totals for the active company only; the original SOA contains the transaction-level detail.
     const account = getAccount();
     const activeCompany = [
       account.activeCompany, account.selectedCompany, account.company,
@@ -450,67 +450,48 @@
       return;
     }
 
-    const allTransactions = (autosweepData.transactions || [])
-      .filter(item => String(item.soaId) === String(soaId))
-      .slice()
-      .sort((a, b) => (String(a.date) + String(a.time)).localeCompare(String(b.date) + String(b.time)));
+    const transactions = (autosweepData.transactions || [])
+      .filter(item => String(item.soaId) === String(soaId) && canonicalCompany(item.company) === activeCompany);
 
     const isLoad = item => /REPLENISHMENT|LOAD|TOP.?UP/i.test(String(item.type || ''));
     const isAdjustment = item => /ADJUSTMENT|CREDIT OTHER|DEBIT OTHER/i.test(String(item.type || ''));
     const isToll = item => /TOLL|USAGE/i.test(String(item.type || ''));
-    const ownTransactions = allTransactions.filter(item => canonicalCompany(item.company) === activeCompany);
-    const expenseTransactions = ownTransactions.filter(item => {
-      const amount = Number(item.amount) || 0;
-      return amount < 0 && (isToll(item) || isAdjustment(item));
-    });
 
-    const positiveAdjustments = ownTransactions
+    const totalLoad = transactions
+      .filter(item => isLoad(item) && (Number(item.amount) || 0) > 0)
+      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    const positiveAdjustment = transactions
       .filter(item => isAdjustment(item) && (Number(item.amount) || 0) > 0)
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const negativeAdjustments = ownTransactions
-      .filter(item => isAdjustment(item) && (Number(item.amount) || 0) < 0)
+    const tollAndNegativeAdjustment = transactions
+      .filter(item => {
+        const amount = Number(item.amount) || 0;
+        return amount < 0 && (isToll(item) || isAdjustment(item));
+      })
       .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const tollUsage = ownTransactions
-      .filter(item => isToll(item) && (Number(item.amount) || 0) < 0)
-      .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const totalExpense = expenseTransactions.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0);
 
     const popup = window.open('', '_blank');
     if (!popup) { window.alert('Please allow pop-ups to print the SOA attachment.'); return; }
 
     const period = formatDate(soa.periodStart) + ' – ' + formatDate(soa.periodEnd);
-    const rows = expenseTransactions.map(item =>
-      '<tr><td>' + esc(formatDate(item.date) + (item.time ? ' ' + item.time : '')) +
-      '</td><td>' + esc(item.reference || '—') + '</td><td>' + esc(item.type || 'Toll Usage') +
-      '</td><td>' + esc(item.details || '—') + '</td><td class="num">' + money(item.amount) + '</td></tr>'
-    ).join('');
-
-    // Keep the statement figures visible (including negative previous balance), while
-    // showing only this active company's debit transactions in the expense breakdown.
     const previousBalance = Number(soa.previousBalance) || 0;
-    const totalLoad = Number(soa.totalLoad) || 0;
     const endingBalance = Number(soa.endingBalance) || 0;
-    const combinedTollAndDebitAdjustments = tollUsage + negativeAdjustments;
 
     popup.document.open();
-    popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Autosweep Liquidation Attachment</title><style>' +
-      '@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}html,body{width:100%;margin:0}body{font:10.5px Arial,sans-serif;color:#172338}h1{font-size:17px;margin:0 0 4px;letter-spacing:.35px}.sub{font-size:9px;color:#526276}.brand{border-bottom:3px solid #176b4a;padding:0 0 10px;margin-bottom:14px}.section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:16px 0 8px;padding-bottom:5px;border-bottom:1px solid #b8c3cf}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.field{border:1px solid #dfe5eb;padding:9px;background:#f7f9fb}.label{display:block;color:#64748b;font-size:8px;text-transform:uppercase;margin-bottom:4px}.value{font-size:12px;font-weight:700}.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px}.summary .field{min-height:55px}.summary .value{font-size:13px}.summary .ending{background:#f0f7f2;border-color:#bad9c4}.summary .expense{background:#fff8ef;border-color:#ead5b6}table{width:100%;border-collapse:collapse;margin-top:7px;table-layout:fixed}th{background:#eef2f6;color:#43536a;text-align:left;font-size:8px;text-transform:uppercase}th,td{padding:7px;border:1px solid #dfe5eb;vertical-align:top}td{font-size:8.5px;overflow-wrap:anywhere}.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.total-row td{font-weight:700;background:#f7f9fb}.empty{text-align:center;color:#64748b;padding:16px}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:42px;page-break-inside:avoid}.signatures div{border-top:1px solid #68778a;padding-top:6px;text-align:center;font-size:8.5px}.footer{margin-top:18px;padding-top:7px;border-top:1px solid #dfe5eb;color:#7b8794;font-size:7.5px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
-      '</style></head><body><div class="brand"><h1>AUTOSWEEP RFID</h1><div class="sub">LIQUIDATION ATTACHMENT / STATEMENT OF ACCOUNT SUMMARY</div></div>' +
+    popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Autosweep Liquidation Summary</title><style>' +
+      '@page{size:A4 portrait;margin:18mm}*{box-sizing:border-box}html,body{width:100%;margin:0}body{font:11px Arial,sans-serif;color:#172338}h1{font-size:18px;margin:0 0 4px;letter-spacing:.35px}.sub{font-size:9px;color:#526276}.brand{border-bottom:3px solid #176b4a;padding:0 0 12px;margin-bottom:20px}.section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #b8c3cf}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 22px}.field{border:1px solid #dfe5eb;padding:13px;background:#f7f9fb;min-height:66px}.label{display:block;color:#64748b;font-size:8px;text-transform:uppercase;margin-bottom:7px}.value{font-size:14px;font-weight:700}.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px}.summary .field{min-height:78px;padding:14px}.summary .value{font-size:15px}.summary .ending{background:#f0f7f2;border-color:#bad9c4}.summary .usage{background:#fff8ef;border-color:#ead5b6}.footer{margin-top:24px;padding-top:8px;border-top:1px solid #dfe5eb;color:#7b8794;font-size:8px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
+      '</style></head><body><div class="brand"><h1>AUTOSWEEP RFID</h1><div class="sub">LIQUIDATION ATTACHMENT • SUMMARY ONLY</div></div>' +
       '<div class="meta"><div class="field"><span class="label">Plate Number</span><span class="value">' + esc(soa.plateNumber || '—') + '</span></div>' +
       '<div class="field"><span class="label">SOA Coverage Period</span><span class="value">' + esc(period) + '</span></div></div>' +
       '<div class="section-title">Statement Summary</div><div class="summary">' +
       '<div class="field"><span class="label">Previous Balance</span><span class="value">' + money(previousBalance) + '</span></div>' +
       '<div class="field"><span class="label">Total Load / Top-up</span><span class="value">' + money(totalLoad) + '</span></div>' +
-      '<div class="field"><span class="label">Adjustment (Credit)</span><span class="value">' + money(positiveAdjustments) + '</span></div>' +
-      '<div class="field"><span class="label">Total Toll Usage (Including Debit Adjustment)</span><span class="value">' + money(combinedTollAndDebitAdjustments) + '</span></div>' +
+      '<div class="field"><span class="label">Adjustment (Positive)</span><span class="value">' + money(positiveAdjustment) + '</span></div>' +
+      '<div class="field usage"><span class="label">Total Toll Usage (Including Negative Adjustment)</span><span class="value">' + money(tollAndNegativeAdjustment) + '</span></div>' +
       '<div class="field ending"><span class="label">Ending RFID Balance</span><span class="value">' + money(endingBalance) + '</span></div>' +
-      '<div class="field expense"><span class="label">Total Expense — This Account Only</span><span class="value">' + money(totalExpense) + '</span></div></div>' +
-      '<div class="section-title">Itemized Expense Transactions</div><table><thead><tr><th style="width:19%">Date / Time</th><th style="width:20%">Reference</th><th style="width:22%">Transaction</th><th style="width:23%">Details</th><th class="num" style="width:16%">Expense</th></tr></thead><tbody>' +
-      (rows || '<tr><td class="empty" colspan="5">No expense transactions recorded for the currently selected account.</td></tr>') +
-      (rows ? '<tr class="total-row"><td colspan="4">TOTAL EXPENSE</td><td class="num">' + money(totalExpense) + '</td></tr>' : '') +
-      '</tbody></table>' +
-      '<script>window.onload=function(){setTimeout(function(){window.print()},350)};<\/script></body></html>');
+      '</div></body></html>');
     popup.document.close();
+    popup.onload = () => setTimeout(() => popup.print(), 350);
   }
 
   function closeSoaDetail() {
