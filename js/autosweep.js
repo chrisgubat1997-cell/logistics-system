@@ -200,7 +200,7 @@
 
     return {
       period: period ? period[1] + ' - ' + period[2] : '',
-      tag: tag ? tag[1] : '',
+      tag: tagDigits,
       accountName: account ? account[1].trim() : '',
       accountNumber: accountNo ? accountNo[1] : '',
       vehicle: vehicle,
@@ -436,13 +436,15 @@
         const selected = activeVehicles.find(vehicle => String(vehicle.plateNumber) === manualSelect.value);
         data.selectedPlateNumber = selected ? selected.plateNumber : '';
         data.selectedVehicle = selected || null;
-        data.vehicle = selected ? { plate: selected.plateNumber } : null;
+        data.vehicle = selected ? { plate: selected.plateNumber, tagNumber: String(selected.tagNumber || '').trim() } : null;
 
         // Manual plate selection is the fallback source of truth for the tag:
         // read the registered Tag Number from the shared Autosweep vehicle database.
-        data.tag = selected ? String(selected.tagNumber || '').replace(/\\s/g, '') : '';
+        data.tag = selected ? String(selected.tagNumber || '').trim().replace(/\s/g, '') : '';
         const detectedTag = document.getElementById('asDetectedTag');
         if (detectedTag) detectedTag.textContent = data.tag || 'No Tag Number registered for this plate';
+        // Keep the save payload and the visible Tag Number synchronized with the selected DB record.
+        extractedSOA.tag = data.tag;
         data.systemPreviousBalance = selected && selected.systemBalance != null ? Number(selected.systemBalance) : null;
         data.computedEndingBalance = data.systemPreviousBalance == null ? null : Math.round((
           data.systemPreviousBalance + (Number(data.totalLoad) || 0) - Math.abs(Number(data.totalUsage) || 0) + (Number(data.totalAdjustment) || 0)
