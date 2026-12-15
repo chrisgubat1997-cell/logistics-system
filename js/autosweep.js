@@ -305,7 +305,9 @@
       };
       transactions.forEach(transaction => {
         if (String(transaction.tagNumber) !== String(vehicle.tagNumber)) return;
-        if (vehicle.balanceAsOfDate && String(transaction.date || '') <= String(vehicle.balanceAsOfDate)) return;
+        // Only apply the latest SOA's transaction rows. Earlier SOA activity is
+        // already included in the Previous Balance carried into the latest SOA.
+        if (vehicle.latestSoaId && String(transaction.soaId) !== String(vehicle.latestSoaId)) return;
         const share1 = Number(transaction.associate1Share) || 0;
         const share2 = Number(transaction.associate2Share) || 0;
         if (share1 >= 0) byAssociate.a1.credit += share1;
