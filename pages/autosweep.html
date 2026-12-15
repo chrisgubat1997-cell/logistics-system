@@ -71,7 +71,7 @@
       <div class="as-review-warning" id="asReviewWarning" hidden></div>
       <div class="as-table-wrap as-review-table-wrap">
         <table>
-          <thead><tr><th>Date / Time</th><th>Reference / E-AR</th><th>Type</th><th>Transaction Details</th><th>Amount</th><th>Associate Assignment</th></tr></thead>
+          <thead><tr><th>Date / Time</th><th>Reference / E-AR</th><th>Type</th><th>Transaction Details</th><th>Amount</th><th>Company Assignment</th><th>Associate Assignment</th></tr></thead>
           <tbody id="asReviewRows"></tbody>
         </table>
       </div>
@@ -215,13 +215,13 @@
     <section class="as-soa-modal-panel" role="dialog" aria-modal="true" aria-labelledby="asSoaModalTitle">
       <header class="as-soa-modal-head">
         <div><small> AUTOSWEEP • STATEMENT DETAILS</small><h2 id="asSoaModalTitle">SOA Period Summary</h2><p id="asSoaModalSubtitle">—</p></div>
-        <button type="button" class="as-soa-modal-close" data-as-soa-close aria-label="Close">×</button>
+        <div class="as-soa-modal-actions"><button type="button" class="as-action" id="asSoaPrintButton">Print Liquidation Attachment</button><button type="button" class="as-soa-modal-close" data-as-soa-close aria-label="Close">×</button></div>
       </header>
       <div class="as-soa-modal-summary" id="asSoaModalSummary"></div>
       <div class="as-soa-modal-meta" id="asSoaModalMeta"></div>
       <h3>Transactions for this SOA</h3>
       <div class="as-table-wrap as-soa-modal-table">
-        <table><thead><tr><th>Date / Time</th><th>Reference</th><th>Type</th><th>Details</th><th>Amount</th><th>Assignment</th></tr></thead>
+        <table><thead><tr><th>Date / Time</th><th>Reference</th><th>Type</th><th>Details</th><th>Amount</th><th>Company</th><th>Associate Assignment</th></tr></thead>
         <tbody id="asSoaModalTransactions"></tbody></table>
       </div>
     </section>
