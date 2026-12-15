@@ -193,11 +193,6 @@ function autosweepSaveSOAApi_(payload) {
   var totalAdjustment = autosweepMoney_(payload.totalAdjustment == null ? 0 : payload.totalAdjustment, "total adjustment");
   var transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
   if (transactions.length > 2000) throw new Error("SOA cannot contain more than 2,000 extracted transactions.");
-  var loadAssignment = String(payload.loadAssignment || "").trim().toUpperCase();
-  if (totalLoad > 0 && ["ASSOCIATE_1", "ASSOCIATE_2", "SHARED"].indexOf(loadAssignment) < 0) {
-    throw new Error("Assign the SOA Total Load / Top-up to an associate before saving.");
-  }
-
   var vehicleRows = autosweepRows_(sheets.vehicles);
   var vehicle = null;
   var vehicleRowIndex = -1;
@@ -227,9 +222,9 @@ function autosweepSaveSOAApi_(payload) {
   }
   if (!vehicle) throw new Error("No active vehicle mapping was found for Tag Number " + tag + ". Select a registered plate manually or add the mapping in Vehicle Management.");
 
-  var prepared = transactions.filter(function(item) {
-    return !/REPLENISHMENT|LOAD\s*\/\s*TOP.?UP/i.test(String(item.type || ""));
-  }).map(function(item, index) {
+  // Every SOA transaction, including replenishments/top-ups, is assigned
+  // individually by the user in the review table.
+  var prepared = transactions.map(function(item, index) {
     var assignment = String(item.assignment || "").trim().toUpperCase();
     if (["ASSOCIATE_1", "ASSOCIATE_2", "SHARED"].indexOf(assignment) < 0) {
       throw new Error("Transaction " + (index + 1) + " has no valid associate assignment.");
@@ -254,21 +249,6 @@ function autosweepSaveSOAApi_(payload) {
       ]
     };
   });
-
-  if (totalLoad > 0) {
-    var loadAmount = Math.abs(totalLoad);
-    var loadShare1 = loadAssignment === "ASSOCIATE_1" ? loadAmount : 0;
-    var loadShare2 = loadAssignment === "ASSOCIATE_2" ? loadAmount : 0;
-    if (loadAssignment === "SHARED") {
-      loadShare1 = Math.round((loadAmount / 2) * 100) / 100;
-      loadShare2 = Math.round((loadAmount - loadShare1) * 100) / 100;
-    }
-    prepared.push({ row: [
-      Utilities.getUuid(), "", company, tag, vehicle.plateNumber,
-      periodEnd, "", "", "LOAD/TOP-UP", "SOA Total Load / Top-up",
-      loadAmount, loadAssignment, loadShare1, loadShare2, new Date()
-    ]});
-  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
