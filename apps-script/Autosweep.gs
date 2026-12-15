@@ -187,7 +187,10 @@ function autosweepSaveSOAApi_(payload) {
   var tag = autosweepText_(payload.tagNumber, "Autosweep tag number", 40).replace(/\s/g, "");
   var periodStart = autosweepDate_(payload.periodStart, "period start");
   var periodEnd = autosweepDate_(payload.periodEnd, "period end");
-  var endingBalance = autosweepMoney_(payload.endingBalance, "ending balance");
+  var pdfEndingBalance = payload.endingBalance == null ? null : autosweepMoney_(payload.endingBalance, "SOA ending balance");
+  var totalLoad = autosweepMoney_(payload.totalLoad == null ? 0 : payload.totalLoad, "total load");
+  var totalUsage = Math.abs(autosweepMoney_(payload.totalUsage == null ? 0 : payload.totalUsage, "total usage"));
+  var totalAdjustment = autosweepMoney_(payload.totalAdjustment == null ? 0 : payload.totalAdjustment, "total adjustment");
   var transactions = Array.isArray(payload.transactions) ? payload.transactions : [];
   if (!transactions.length || transactions.length > 2000) throw new Error("SOA must contain 1 to 2,000 extracted transactions.");
 
@@ -231,6 +234,28 @@ function autosweepSaveSOAApi_(payload) {
   var soaId = Utilities.getUuid();
   try {
     var existingSoas = autosweepRows_(sheets.soa);
+    // Previous Balance comes from the latest saved system balance for this Tag Number.
+    var priorSoa = null;
+    existingSoas.forEach(function(row) {
+      if (String(row[4]).replace(/\\s/g, "") === tag && (!priorSoa || String(row[7]) > String(priorSoa[7]))) priorSoa = row;
+    });
+    var systemPreviousBalance = null;
+    if (priorSoa) {
+      systemPreviousBalance = Number(priorSoa[12]);
+    } else {
+      // First SOA fallback: ADMIN-entered opening balance, never the PDF Previous Balance.
+      var adjustmentRows = autosweepRows_(sheets.adjustments);
+      var priorAdjustment = null;
+      adjustmentRows.forEach(function(row) {
+        if (String(row[1]).replace(/\\s/g, "") === tag && (!priorAdjustment || String(row[3]) > String(priorAdjustment[3]))) priorAdjustment = row;
+      });
+      if (priorAdjustment) systemPreviousBalance = (Number(priorAdjustment[5]) || 0) + (Number(priorAdjustment[6]) || 0);
+    }
+    if (systemPreviousBalance === null || !isFinite(systemPreviousBalance)) {
+      throw new Error("No existing system balance was found for this vehicle. Save an ADMIN opening balance first; the PDF Previous Balance will not be used.");
+    }
+    systemPreviousBalance = Math.round(systemPreviousBalance * 100) / 100;
+    var endingBalance = Math.round((systemPreviousBalance + totalLoad - totalUsage + totalAdjustment) * 100) / 100;
     var duplicate = existingSoas.some(function(row) {
       return String(row[4]) === tag &&
         String(row[6]) === periodStart &&
@@ -242,10 +267,10 @@ function autosweepSaveSOAApi_(payload) {
     var soaRow = [
       soaId, company, accountName, String(payload.accountNumber || ""),
       tag, vehicle.plateNumber, periodStart, periodEnd,
-      autosweepMoney_(payload.previousBalance == null ? 0 : payload.previousBalance, "previous balance"),
-      autosweepMoney_(payload.totalLoad == null ? 0 : payload.totalLoad, "total load"),
-      autosweepMoney_(payload.totalUsage == null ? 0 : payload.totalUsage, "total usage"),
-      autosweepMoney_(payload.totalAdjustment == null ? 0 : payload.totalAdjustment, "total adjustment"),
+      systemPreviousBalance,
+      totalLoad,
+      totalUsage,
+      totalAdjustment,
       endingBalance, prepared.length, account.username, now
     ];
     sheets.soa.appendRow(soaRow);
@@ -270,6 +295,9 @@ function autosweepSaveSOAApi_(payload) {
     success: true,
     soaId: soaId,
     transactionCount: prepared.length,
+    previousBalance: systemPreviousBalance,
+    endingBalance: endingBalance,
+    pdfEndingBalance: pdfEndingBalance,
     company: company,
     plateNumber: vehicle.plateNumber,
     period: periodStart + " - " + periodEnd,
@@ -389,6 +417,7 @@ function autosweepGetDataApi_(payload) {
       return {
         vehicleId: row[0], company: row[1], plateNumber: row[2], tagNumber: row[3], status: row[4],
         actualBalance: soa ? Number(soa[12]) || 0 : null,
+        systemBalance: soa ? Number(soa[12]) || 0 : (baseline ? (Number(baseline[5]) || 0) + (Number(baseline[6]) || 0) : null),
         periodStart: soa ? soa[6] : "", periodEnd: soa ? soa[7] : "",
         associate1Net: Math.round((opening1 + balance.associate1) * 100) / 100,
         associate2Net: Math.round((opening2 + balance.associate2) * 100) / 100,
