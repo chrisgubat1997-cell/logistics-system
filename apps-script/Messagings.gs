@@ -97,19 +97,56 @@ function setupMessagingDatabase() {
    will not create duplicates because SO_NUMBER is the unique key. */
 function backfillSalesOrderMessageThreads_() {
   const orders = getAllRecords(CONFIG.SHEETS.SALES_ORDERS);
-  let created = 0;
-  let existing = 0;
+  const sheet = getSheet(CONFIG.SHEETS.MESSAGES_THREADS);
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(function(value) { return String(value || "").trim(); });
+  const soIndex = headers.indexOf("SO_NUMBER");
+  const existingSO = Object.create(null);
+  for (let i = 1; i < values.length; i++) {
+    const so = String(values[i][soIndex] || "").trim().toUpperCase();
+    if (so) existingSO[so] = true;
+  }
 
+  const rows = [];
+  let existing = 0;
   orders.forEach(function(order) {
     const soNumber = String(order.SO_NUMBER || "").trim();
     if (!soNumber) return;
-
-    const result = ensureSalesOrderMessagingThread_(order);
-    if (result.created) created++;
-    else existing++;
+    const key = soNumber.toUpperCase();
+    if (existingSO[key]) {
+      existing++;
+      return;
+    }
+    const clientName = String(order.CLIENT_NAME || "");
+    const project = String(order.PROJECT || "");
+    const subjectParts = ["SO " + soNumber];
+    if (clientName) subjectParts.push(clientName);
+    if (project) subjectParts.push(project);
+    const data = {
+      THREAD_ID: generateId("THR"),
+      SO_ID: order.SO_ID || "",
+      SO_NUMBER: soNumber,
+      SUBJECT: subjectParts.join(" — "),
+      CLIENT_NAME: clientName,
+      PROJECT: project,
+      STATUS: "ACTIVE",
+      CREATED_AT: new Date(),
+      CREATED_BY: order.CREATED_BY || "SYSTEM",
+      LAST_MESSAGE_ID: "",
+      LAST_MESSAGE_AT: "",
+      LAST_MESSAGE_BY: "",
+      LAST_MESSAGE_PREVIEW: "",
+      MESSAGE_COUNT: 0,
+      THREAD_TYPE: "SO"
+    };
+    rows.push(headers.map(function(header) { return data[header] === undefined ? "" : data[header]; }));
+    existingSO[key] = true;
   });
 
-  return { created: created, existing: existing, total: orders.length };
+  if (rows.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+  }
+  return { created: rows.length, existing: existing, total: orders.length };
 }
 
 /* Called by createSalesOrder after the SO master row is saved. */
@@ -376,20 +413,18 @@ function updateMessagingThreadLastMessage_(threadId, data) {
   });
   if (rowIndex < 1) throw new Error("Messaging thread was not found.");
 
-  function set(name, value) {
+  const updatedRow = values[rowIndex].slice();
+  const set = function(name, value) {
     const index = headers.indexOf(name);
-    if (index >= 0) sheet.getRange(rowIndex + 1, index + 1).setValue(value);
-  }
-
+    if (index >= 0) updatedRow[index] = value;
+  };
   set("LAST_MESSAGE_ID", data.messageId);
   set("LAST_MESSAGE_AT", data.sentAt);
   set("LAST_MESSAGE_BY", data.senderName);
   set("LAST_MESSAGE_PREVIEW", String(data.preview || "").replace(/\s+/g, " ").substring(0, 180));
   const countIndex = headers.indexOf("MESSAGE_COUNT");
-  if (countIndex >= 0) {
-    sheet.getRange(rowIndex + 1, countIndex + 1)
-      .setValue(Number(values[rowIndex][countIndex] || 0) + 1);
-  }
+  if (countIndex >= 0) updatedRow[countIndex] = Number(values[rowIndex][countIndex] || 0) + 1;
+  sheet.getRange(rowIndex + 1, 1, 1, headers.length).setValues([updatedRow]);
 }
 
 function upsertMessagingReadStatus_(threadId, userId, messageId, readAt) {
@@ -487,8 +522,11 @@ function createPrivateMessageThread(payload) {
     account.username, "", "", "", "", 0, "PRIVATE"
   ]);
 
-  addMessagingParticipant_(threadId, account.userId, account.userId, now);
-  addMessagingParticipant_(threadId, recipientId, account.userId, now);
+  const participantSheet = getSheet(CONFIG.SHEETS.MESSAGES_PARTICIPANTS);
+  participantSheet.getRange(participantSheet.getLastRow() + 1, 1, 2, 5).setValues([
+    [threadId, account.userId, now, account.userId, "ACTIVE"],
+    [threadId, recipientId, now, account.userId, "ACTIVE"]
+  ]);
 
   return {success:true, threadId:threadId, existing:false};
 }
