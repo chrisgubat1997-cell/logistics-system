@@ -11,6 +11,24 @@
 
 var ACTIVE_COMPANY_CONTEXT_ = null;
 
+/*
+ * Per-execution Spreadsheet/Sheet handle cache.
+ * This avoids repeatedly calling openById() and getSheetByName()
+ * during one Apps Script request. It does not cache cell values,
+ * so reads and writes continue to use the live spreadsheet data.
+ */
+var ACTIVE_SPREADSHEET_HANDLES_ = {};
+var ACTIVE_SHEET_HANDLES_ = {};
+
+function getSpreadsheetHandle_(spreadsheetId) {
+  const id = String(spreadsheetId || "").trim();
+  if (!id) throw new Error("Spreadsheet ID is required.");
+  if (!ACTIVE_SPREADSHEET_HANDLES_[id]) {
+    ACTIVE_SPREADSHEET_HANDLES_[id] = SpreadsheetApp.openById(id);
+  }
+  return ACTIVE_SPREADSHEET_HANDLES_[id];
+}
+
 function getDatabaseEnvironment_() {
   const value = String(PropertiesService.getScriptProperties().getProperty("GLOBAL_DATABASE_ENVIRONMENT") || "LIVE").trim().toUpperCase();
   return value === "DEMO" ? "DEMO" : "LIVE";
@@ -67,9 +85,11 @@ function assertSessionEnvironment_(session) {
 function getDatabase() {
   const context = ACTIVE_COMPANY_CONTEXT_;
   const company = context && context.company ? context.company : "GREENMETAL";
-  const spreadsheetId = getOperationalDatabaseId_(company);
+  const spreadsheetId = context && context.spreadsheetId
+    ? context.spreadsheetId
+    : getOperationalDatabaseId_(company);
   if (!spreadsheetId) throw new Error("No operational database is configured for " + company + ".");
-  return SpreadsheetApp.openById(spreadsheetId);
+  return getSpreadsheetHandle_(spreadsheetId);
 }
 
 
@@ -78,23 +98,25 @@ function getDatabase() {
 ========================================================= */
 
 function getSheet(sheetName) {
+  const name = String(sheetName || "").trim();
+  const isUsersSheet = name.toUpperCase() === "USERS";
+  const spreadsheetId = isUsersSheet
+    ? getUsersSpreadsheetId_()
+    : (ACTIVE_COMPANY_CONTEXT_ && ACTIVE_COMPANY_CONTEXT_.spreadsheetId
+        ? ACTIVE_COMPANY_CONTEXT_.spreadsheetId
+        : getOperationalDatabaseId_(ACTIVE_COMPANY_CONTEXT_ && ACTIVE_COMPANY_CONTEXT_.company
+            ? ACTIVE_COMPANY_CONTEXT_.company
+            : "GREENMETAL"));
 
-  const ss = String(sheetName).toUpperCase() === "USERS"
-    ? SpreadsheetApp.openById(getUsersSpreadsheetId_())
-    : getDatabase();
+  const cacheKey = String(spreadsheetId) + "::" + name;
+  if (ACTIVE_SHEET_HANDLES_[cacheKey]) return ACTIVE_SHEET_HANDLES_[cacheKey];
 
-  const sheet = ss.getSheetByName(sheetName);
+  const ss = getSpreadsheetHandle_(spreadsheetId);
+  const sheet = ss.getSheetByName(name);
+  if (!sheet) throw new Error("Sheet not found: " + name);
 
-  if (!sheet) {
-
-    throw new Error(
-      "Sheet not found: " + sheetName
-    );
-
-  }
-
+  ACTIVE_SHEET_HANDLES_[cacheKey] = sheet;
   return sheet;
-
 }
 
 
@@ -467,6 +489,7 @@ function establishCompanyContext_(payload) {
     userId: headers.indexOf("USER_ID"),
     username: headers.indexOf("USERNAME"),
     status: headers.indexOf("STATUS"),
+    role: headers.indexOf("ROLE"),
     companyAccess: headers.indexOf("COMPANY_ACCESS"),
     defaultCompany: headers.indexOf("DEFAULT_COMPANY")
   };
@@ -507,6 +530,8 @@ function establishCompanyContext_(payload) {
     companyAccess: access,
     userId: String(session.userId || ""),
     username: String(session.username || ""),
+    role: indexes.role >= 0 ? String(matched[indexes.role] || "").trim().toUpperCase() : "",
+    status: String(matched[indexes.status] || "").trim().toUpperCase(),
     spreadsheetId: spreadsheetId
   };
   return ACTIVE_COMPANY_CONTEXT_;
@@ -542,50 +567,50 @@ function authorizeRole_(payload, allowedRoles) {
   }
   assertSessionEnvironment_(session);
 
-  const spreadsheet = SpreadsheetApp.openById(getUsersSpreadsheetId_());
-  const sheet = spreadsheet.getSheetByName("USERS");
-  if (!sheet) throw new Error("USERS sheet not found.");
+  /*
+   * establishCompanyContext_ has already read the central USERS sheet
+   * and matched this session. Reuse that same live row for role checks
+   * instead of reading the entire USERS sheet a second time.
+   */
+  let role = String(companyContext.role || "").trim().toUpperCase();
 
-  const values = sheet.getDataRange().getValues();
-  if (values.length < 2) throw new Error("No user accounts were found.");
-
-  const headers = values[0].map(function(value) {
-    return String(value || "").trim().toUpperCase();
-  });
-  const userIdIndex = headers.indexOf("USER_ID");
-  const usernameIndex = headers.indexOf("USERNAME");
-  const roleIndex = headers.indexOf("ROLE");
-  const statusIndex = headers.indexOf("STATUS");
-
-  if ([userIdIndex, usernameIndex, roleIndex, statusIndex].some(function(i) { return i < 0; })) {
-    throw new Error("USERS sheet is missing required authorization columns.");
-  }
-
-  let account = null;
-  for (let i = 1; i < values.length; i++) {
-    const rowUserId = String(values[i][userIdIndex] || "").trim();
-    const rowUsername = String(values[i][usernameIndex] || "").trim().toLowerCase();
-    if (
-      session.userId &&
-      session.username &&
-      rowUserId === String(session.userId).trim() &&
-      rowUsername === String(session.username).trim().toLowerCase()
-    ) {
-      account = {
-        userId: rowUserId,
-        username: String(values[i][usernameIndex] || "").trim(),
-        role: String(values[i][roleIndex] || "").trim().toUpperCase(),
-        status: String(values[i][statusIndex] || "").trim().toUpperCase(),
-        company: companyContext.company,
-        companyAccess: companyContext.companyAccess
-      };
-      break;
+  // Compatibility fallback for older USERS layouts without a ROLE column.
+  if (!role) {
+    const sheet = getSheet("USERS");
+    const values = sheet.getDataRange().getValues();
+    if (values.length < 2) throw new Error("No user accounts were found.");
+    const headers = values[0].map(function(value) {
+      return String(value || "").trim().toUpperCase();
+    });
+    const userIdIndex = headers.indexOf("USER_ID");
+    const usernameIndex = headers.indexOf("USERNAME");
+    const roleIndex = headers.indexOf("ROLE");
+    const statusIndex = headers.indexOf("STATUS");
+    if ([userIdIndex, usernameIndex, roleIndex, statusIndex].some(function(i) { return i < 0; })) {
+      throw new Error("USERS sheet is missing required authorization columns.");
     }
+    let matched = null;
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][userIdIndex] || "").trim() === String(session.userId || "").trim() &&
+          String(values[i][usernameIndex] || "").trim().toLowerCase() === String(session.username || "").trim().toLowerCase()) {
+        matched = values[i];
+        break;
+      }
+    }
+    if (!matched) throw new Error("ACCOUNT_NOT_FOUND: Please log in again.");
+    role = String(matched[roleIndex] || "").trim().toUpperCase();
   }
 
-  if (!account) throw new Error("ACCOUNT_NOT_FOUND: Please log in again.");
-  if (account.status !== "ACTIVE") throw new Error("ACCOUNT_INACTIVE: This account is not active.");
+  const account = {
+    userId: companyContext.userId,
+    username: companyContext.username,
+    role: role,
+    status: companyContext.status,
+    company: companyContext.company,
+    companyAccess: companyContext.companyAccess
+  };
 
+  if (account.status !== "ACTIVE") throw new Error("ACCOUNT_INACTIVE: This account is not active.");
   if (allowedRoles.indexOf(account.role) === -1) {
     throw new Error("ACCESS_DENIED: Role " + account.role + " is not allowed to perform this action.");
   }
