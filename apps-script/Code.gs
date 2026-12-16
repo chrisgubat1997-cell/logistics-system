@@ -428,6 +428,9 @@ case "deleteFleetRecord":
 case "getPendingInvoiceQueue":
   return getPendingInvoiceQueue(payload);
 
+case "getDashboardInvoices":
+  return getDashboardInvoices(payload);
+
 case "getInvoices":
   return getInvoices(payload);
 
@@ -439,6 +442,9 @@ case "createInvoice":
 
 case "releaseInvoices":
   return releaseInvoices(payload);
+
+case "getDashboardPayments":
+  return getDashboardPayments(payload);
 
 case "getPayments":
   return getPayments(payload);
