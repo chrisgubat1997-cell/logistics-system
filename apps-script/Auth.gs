@@ -212,7 +212,7 @@ function createAccount(payload) {
   ======================================================= */
 
   const spreadsheet =
-    SpreadsheetApp.openById(getUsersSpreadsheetId_());
+    getSpreadsheetHandle_(getUsersSpreadsheetId_());
 
 
   const sheet =
@@ -640,7 +640,7 @@ function loginUser(payload) {
   ======================================================= */
 
   const spreadsheet =
-    SpreadsheetApp.openById(getUsersSpreadsheetId_());
+    getSpreadsheetHandle_(getUsersSpreadsheetId_());
 
 
   const sheet =
