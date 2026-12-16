@@ -575,9 +575,11 @@ function authorizeRole_(payload, allowedRoles) {
    */
   let role = String(companyContext.role || "").trim().toUpperCase();
 
-  // Compatibility fallback for older USERS layouts without a populated ROLE column.
+  // Compatibility fallback for a legacy USERS row with an empty ROLE value.
+  // Reuse the verified user identity; never rely on a session variable outside
+  // establishCompanyContext_().
   if (!role) {
-    const sheet = getSheet("USERS");
+    const sheet = getCentralUsersSheet_();
     const values = sheet.getDataRange().getValues();
     if (values.length < 2) throw new Error("No user accounts were found.");
     const headers = values[0].map(function(value) {
@@ -586,20 +588,16 @@ function authorizeRole_(payload, allowedRoles) {
     const userIdIndex = headers.indexOf("USER_ID");
     const usernameIndex = headers.indexOf("USERNAME");
     const roleIndex = headers.indexOf("ROLE");
-    const statusIndex = headers.indexOf("STATUS");
-    if ([userIdIndex, usernameIndex, roleIndex, statusIndex].some(function(i) { return i < 0; })) {
+    if ([userIdIndex, usernameIndex, roleIndex].some(function(i) { return i < 0; })) {
       throw new Error("USERS sheet is missing required authorization columns.");
     }
-    let matched = null;
     for (let i = 1; i < values.length; i++) {
-      if (String(values[i][userIdIndex] || "").trim() === String(session.userId || "").trim() &&
-          String(values[i][usernameIndex] || "").trim().toLowerCase() === String(session.username || "").trim().toLowerCase()) {
-        matched = values[i];
+      if (String(values[i][userIdIndex] || "").trim() === String(companyContext.userId || "").trim() &&
+          String(values[i][usernameIndex] || "").trim().toLowerCase() === String(companyContext.username || "").trim().toLowerCase()) {
+        role = String(values[i][roleIndex] || "").trim().toUpperCase();
         break;
       }
     }
-    if (!matched) throw new Error("ACCOUNT_NOT_FOUND: Please log in again.");
-    role = String(matched[roleIndex] || "").trim().toUpperCase();
   }
 
   const account = {
