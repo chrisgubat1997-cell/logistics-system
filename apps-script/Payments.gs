@@ -17,11 +17,16 @@ function getPayments(payload) {
   if (invoiceNo) records = records.filter(p => String(p.INVOICE_NO || "") === invoiceNo);
   if (paymentNo) records = records.filter(p => String(p.PAYMENT_NO || "") === paymentNo);
   if (paymentId) records = records.filter(p => String(p.PAYMENT_ID || "") === paymentId);
-  records = records.map(function(payment) {
-    return typeof _finAttachPaymentInvoiceLinks_ === "function"
-      ? _finAttachPaymentInvoiceLinks_(payment)
-      : payment;
-  });
+  if (typeof _finAttachPaymentInvoiceLinks_ === "function") {
+    // Read invoice references and invoices once for the entire payment list,
+    // rather than re-reading both sheets for every payment row.
+    const linkContext = typeof _finBuildPaymentInvoiceLinkContext_ === "function"
+      ? _finBuildPaymentInvoiceLinkContext_()
+      : null;
+    records = records.map(function(payment) {
+      return _finAttachPaymentInvoiceLinks_(payment, linkContext);
+    });
+  }
   return { success: true, payments: records, records: records, count: records.length };
 }
 
