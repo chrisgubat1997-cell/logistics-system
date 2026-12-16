@@ -91,7 +91,7 @@ function generateRequestCenterNumber_(company, documentType, dateValue) {
   lock.waitLock(30000);
 
   try {
-    const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    const spreadsheet = getSpreadsheetHandle_(spreadsheetId);
     const sheet = spreadsheet.getSheetByName(definition.sheetName);
     if (!sheet) {
       throw new Error("Missing sheet " + definition.sheetName + " in " + companyName);
