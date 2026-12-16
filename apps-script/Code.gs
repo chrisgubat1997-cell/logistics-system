@@ -415,6 +415,9 @@ case "deleteFleetRecord":
        DELIVERY RECEIPTS
     ===================================================== */
 
+    case "getDashboardDeliveryReceipts":
+      return getDashboardDeliveryReceipts(payload);
+
     case "getDeliveryReceipts":
       return getDeliveryReceipts(payload);
 
