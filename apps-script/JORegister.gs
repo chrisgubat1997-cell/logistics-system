@@ -57,14 +57,13 @@ function getJORegisterData(payload) {
     let values = sheet.getDataRange().getValues();
     if (!values.length) return { success: true, salesOrders: [], count: 0 };
     let headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
+    const columnsToAdd = [];
     function ensureColumn(name) {
       let index = headers.indexOf(name);
       if (index < 0) {
         index = headers.length;
-        sheet.getRange(1, index + 1).setValue(name);
-        values = sheet.getDataRange().getValues();
-        headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
-        index = headers.indexOf(name);
+        headers.push(name);
+        columnsToAdd.push(name);
       }
       return index;
     }
@@ -73,6 +72,11 @@ function getJORegisterData(payload) {
     const originalDateIndex = ensureColumn("RDD_ORIGINAL_DATE");
     const adjustedAtIndex = ensureColumn("RDD_ADJUSTED_AT");
     const adjustedByIndex = ensureColumn("RDD_ADJUSTED_BY");
+    // Add all missing RDD audit columns in one write, then read the sheet once.
+    if (columnsToAdd.length) {
+      sheet.getRange(1, values[0].length + 1, 1, columnsToAdd.length).setValues([columnsToAdd]);
+      values = sheet.getDataRange().getValues();
+    }
     const soIndex = joRegisterHeaderIndex_(headers, ["SO_NUMBER"]);
     const postedToProductionIndex = joRegisterHeaderIndex_(headers, ["POSTED_TO_PRODUCTION"]);
     const joIndex = joRegisterHeaderIndex_(headers, ["JOB_ORDER", "JO"]);
@@ -165,27 +169,29 @@ function updateJORegisterEntry(payload) {
       }
     }
     if (targetRow < 0) throw new Error("Sales Order not found: " + soNumber);
+    const updatedRow = values[targetRow - 1].slice();
     if (!adjustmentOnly) {
       const normalizedJO = jobOrder.toUpperCase();
       for (let i = 1; i < values.length; i++) {
         if (i + 1 === targetRow) continue;
         if (String(values[i][joIndex] || "").trim().toUpperCase() === normalizedJO) throw new Error("JO Number already exists on another Sales Order. Enter a unique JO Number.");
       }
-      sheet.getRange(targetRow, joIndex + 1).setValue(jobOrder);
+      updatedRow[joIndex] = jobOrder;
     }
     let dateWasChanged = false;
     if (deliveryDate && dateIndex >= 0 && deliveryDate !== oldDate) {
       dateWasChanged = true;
-      if (originalDateIndex >= 0 && oldDate && !String(values[targetRow - 1][originalDateIndex] || "").trim()) {
-        const originalValue = values[targetRow - 1][dateIndex];
-        sheet.getRange(targetRow, originalDateIndex + 1).setValue(originalValue || "");
+      if (originalDateIndex >= 0 && oldDate && !String(updatedRow[originalDateIndex] || "").trim()) {
+        updatedRow[originalDateIndex] = updatedRow[dateIndex] || "";
       }
-      sheet.getRange(targetRow, dateIndex + 1).setValue(parsedDate);
-      if (adjustedAtIndex >= 0) sheet.getRange(targetRow, adjustedAtIndex + 1).setValue(formatDateTime(new Date()));
-      if (adjustedByIndex >= 0) sheet.getRange(targetRow, adjustedByIndex + 1).setValue(user.username);
+      updatedRow[dateIndex] = parsedDate;
+      if (adjustedAtIndex >= 0) updatedRow[adjustedAtIndex] = formatDateTime(new Date());
+      if (adjustedByIndex >= 0) updatedRow[adjustedByIndex] = user.username;
     }
-    if (updatedAtIndex >= 0) sheet.getRange(targetRow, updatedAtIndex + 1).setValue(formatDateTime(new Date()));
-    if (updatedByIndex >= 0) sheet.getRange(targetRow, updatedByIndex + 1).setValue(user.username);
+    if (updatedAtIndex >= 0) updatedRow[updatedAtIndex] = formatDateTime(new Date());
+    if (updatedByIndex >= 0) updatedRow[updatedByIndex] = user.username;
+    // Write the complete changed row once instead of issuing several setValue calls.
+    sheet.getRange(targetRow, 1, 1, headers.length).setValues([updatedRow]);
     logActivity({
       userId: user.userId, username: user.username, action: "UPDATE", module: "JO Register",
       recordId: "", recordNumber: soNumber,
