@@ -499,6 +499,8 @@ function establishCompanyContext_(payload) {
     username: headers.indexOf("USERNAME"),
     status: headers.indexOf("STATUS"),
     role: headers.indexOf("ROLE"),
+    fullName: headers.indexOf("FULL_NAME"),
+    email: headers.indexOf("EMAIL"),
     companyAccess: headers.indexOf("COMPANY_ACCESS"),
     defaultCompany: headers.indexOf("DEFAULT_COMPANY")
   };
@@ -540,6 +542,8 @@ function establishCompanyContext_(payload) {
     userId: String(session.userId || ""),
     username: String(session.username || ""),
     role: indexes.role >= 0 ? String(matched[indexes.role] || "").trim().toUpperCase() : "",
+    fullName: indexes.fullName >= 0 ? String(matched[indexes.fullName] || "").trim() : "",
+    email: indexes.email >= 0 ? String(matched[indexes.email] || "").trim() : "",
     status: String(matched[indexes.status] || "").trim().toUpperCase(),
     spreadsheetId: spreadsheetId,
     sessionToken: token,
@@ -602,6 +606,8 @@ function authorizeRole_(payload, allowedRoles) {
     userId: companyContext.userId,
     username: companyContext.username,
     role: role,
+    fullName: companyContext.fullName || "",
+    email: companyContext.email || "",
     status: companyContext.status,
     company: companyContext.company,
     companyAccess: companyContext.companyAccess
