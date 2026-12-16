@@ -215,8 +215,8 @@
         const actions = [
             ["salesOrders", "getSalesOrders"],
             ["deliveryReceipts", "getDeliveryReceipts"],
-            ["invoices", "getInvoices"],
-            ["payments", "getPayments"],
+            ["invoices", "getDashboardInvoices"],
+            ["payments", "getDashboardPayments"],
             ["fleetAnalytics", "getFleetDashboardData"],
             ["productionAccuracy", "getProductionAccuracyDashboard"]
         ];
