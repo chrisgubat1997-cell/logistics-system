@@ -8,57 +8,21 @@
 function requireJORegisterAccess_(payload, requireManage) {
   requireManage = requireManage !== false;
   payload = payload || {};
-  const token = String(payload.sessionToken || payload.session_token || "").trim();
-  if (!token) throw new Error("Your login session is missing. Please log in again.");
 
-  const cached = CacheService.getScriptCache().get("LOGISTECH_SESSION_" + token);
-  if (!cached) throw new Error("Your login session expired. Please log in again.");
+  // Reuse the request-scoped company/session context established by routeRequest().
+  // This avoids a second full read of the central USERS sheet and correctly
+  // selects the active company's operational spreadsheet.
+  const context = establishCompanyContext_(payload);
+  const role = String(context.role || "").trim().toUpperCase();
 
-  let session;
-  try {
-    session = JSON.parse(cached);
-  } catch (error) {
-    throw new Error("Invalid login session. Please log in again.");
-  }
-
-  const sessionUsername = String(session.username || "").trim().toLowerCase();
-  if (!sessionUsername) throw new Error("Invalid login session. Please log in again.");
-
-  const sheet = getSheet(CONFIG.SHEETS.USERS);
-  const values = sheet.getDataRange().getValues();
-  if (values.length < 2) throw new Error("User account records are unavailable.");
-
-  const headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
-  const userIdIndex = headers.indexOf("USER_ID");
-  const usernameIndex = headers.indexOf("USERNAME");
-  const roleIndex = headers.indexOf("ROLE");
-  const statusIndex = headers.indexOf("STATUS");
-  if ([userIdIndex, usernameIndex, roleIndex, statusIndex].some(function(index) { return index < 0; })) {
-    throw new Error("The USERS sheet is missing required authorization columns.");
-  }
-
-  let matched = null;
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    const username = String(row[usernameIndex] || "").trim().toLowerCase();
-    const userId = String(row[userIdIndex] || "").trim();
-    if (username === sessionUsername && userId === String(session.userId || "").trim()) {
-      matched = row;
-      break;
-    }
-  }
-
-  if (!matched) throw new Error("The logged-in user account could not be verified.");
-  if (String(matched[statusIndex] || "").trim().toUpperCase() !== "ACTIVE") {
-    throw new Error("This user account is not active.");
-  }
-  if (requireManage && !["ADMIN", "PRODUCTION"].includes(String(matched[roleIndex] || "").trim().toUpperCase())) {
+  if (requireManage && !["ADMIN", "PRODUCTION"].includes(role)) {
     throw new Error("Access denied. JO Register updates require an Admin or Production account.");
   }
 
   return {
-    userId: String(matched[userIdIndex] || ""),
-    username: String(matched[usernameIndex] || "")
+    userId: String(context.userId || ""),
+    username: String(context.username || ""),
+    role: role
   };
 }
 
