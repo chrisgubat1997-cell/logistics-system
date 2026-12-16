@@ -359,7 +359,7 @@ function getCurrentYear() {
    Client-supplied company values are never trusted.
 ========================================================= */
 function getCentralUsersSheet_() {
-  const ss = SpreadsheetApp.openById(getUsersSpreadsheetId_());
+  const ss = getSpreadsheetHandle_(getUsersSpreadsheetId_());
   const sheet = ss.getSheetByName(USERS_SHEET_NAME);
   if (!sheet) throw new Error("Central USERS sheet not found.");
   return sheet;
@@ -493,7 +493,7 @@ function establishCompanyContext_(payload) {
     companyAccess: headers.indexOf("COMPANY_ACCESS"),
     defaultCompany: headers.indexOf("DEFAULT_COMPANY")
   };
-  if (Object.keys(indexes).some(function(key) { return indexes[key] < 0; })) {
+  if ([indexes.userId, indexes.username, indexes.status, indexes.companyAccess, indexes.defaultCompany].some(function(index) { return index < 0; })) {
     throw new Error("Central USERS must contain USER_ID, USERNAME, STATUS, COMPANY_ACCESS and DEFAULT_COMPANY headers.");
   }
 
@@ -540,7 +540,7 @@ function establishCompanyContext_(payload) {
 /* =========================================================
    SERVER-SIDE SESSION + ROLE AUTHORIZATION
    A valid login session is required for protected actions.
-   Role and account status are re-read from the USERS sheet.
+   Role and account status are checked from one live USERS-sheet read.
 ========================================================= */
 
 function authorizeRole_(payload, allowedRoles) {
