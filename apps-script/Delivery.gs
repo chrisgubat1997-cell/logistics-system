@@ -389,8 +389,6 @@ function createDeliveryReceipt(payload) {
        Cancelled DRs are excluded.
     ----------------------------------------------------- */
 
-    const drStatusById = Object.create(null);
-    const drStatusByNumber = Object.create(null);
     const drIndexById = Object.create(null);
     const drIndexByNumber = Object.create(null);
 
@@ -399,11 +397,9 @@ function createDeliveryReceipt(payload) {
       const id = String(dr.DR_ID || "").trim();
       const number = String(dr.DR_NUMBER || "").trim();
       if (id) {
-        drStatusById[id] = status;
         if (drIndexById[id] === undefined) drIndexById[id] = index;
       }
       if (number) {
-        drStatusByNumber[number] = status;
         if (drIndexByNumber[number] === undefined) drIndexByNumber[number] = index;
       }
     });
