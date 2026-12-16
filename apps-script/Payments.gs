@@ -6,6 +6,15 @@
    logActivity and touchSyncVersion helpers.
 ========================================================= */
 
+/**
+ * Dashboard summary only: payment master rows are sufficient for collections
+ * and recent-activity widgets. Skip invoice-reference joins on this request.
+ */
+function getDashboardPayments(payload) {
+  const records = getAllRecords(CONFIG.SHEETS.PAYMENTS);
+  return { success: true, payments: records, records: records, count: records.length };
+}
+
 function getPayments(payload) {
   payload = payload || {};
   const soNumber = String(payload.soNumber || payload.SO_NUMBER || "").trim();
