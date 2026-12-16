@@ -217,7 +217,7 @@
             ["deliveryReceipts", "getDeliveryReceipts"],
             ["invoices", "getInvoices"],
             ["payments", "getPayments"],
-            ["fleetAnalytics", "getFleetAnalyticsData"],
+            ["fleetAnalytics", "getFleetDashboardData"],
             ["productionAccuracy", "getProductionAccuracyDashboard"]
         ];
 
