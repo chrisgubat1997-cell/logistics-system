@@ -9,24 +9,14 @@ const RC_ALLOWED_ROLES_ = ["ADMIN","SALES","LOGISTICS","FINANCE","PAYMENT","PROD
 
 function rcActor_(payload, roles) {
   const auth = authorizeRole_(payload, roles || RC_ALLOWED_ROLES_);
-  const ss = SpreadsheetApp.openById(getUsersSpreadsheetId_());
-  const sh = ss.getSheetByName("USERS");
-  const values = sh.getDataRange().getValues();
-  const headers = values[0].map(v => String(v || "").trim().toUpperCase());
-  const idx = {
-    id: headers.indexOf("USER_ID"), name: headers.indexOf("FULL_NAME"),
-    email: headers.indexOf("EMAIL"), username: headers.indexOf("USERNAME")
-  };
-  const row = values.slice(1).find(r =>
-    String(r[idx.id] || "").trim() === auth.userId &&
-    String(r[idx.username] || "").trim().toLowerCase() === auth.username.toLowerCase()
-  );
-  if (!row) throw new Error("Authenticated account could not be resolved.");
   return {
-    userId: auth.userId, username: auth.username, role: auth.role,
-    name: String(row[idx.name] || auth.username),
-    email: String(row[idx.email] || ""),
-    company: auth.company, companyAccess: auth.companyAccess || []
+    userId: auth.userId,
+    username: auth.username,
+    role: auth.role,
+    name: String(auth.fullName || auth.username),
+    email: String(auth.email || ""),
+    company: auth.company,
+    companyAccess: auth.companyAccess || []
   };
 }
 
@@ -40,7 +30,7 @@ function rcCompany_(company, actor) {
 
 function rcDb_(company) {
   const id = getOperationalDatabaseId_(company);
-  return SpreadsheetApp.openById(id);
+  return getSpreadsheetHandle_(id);
 }
 
 // Return only operational databases configured for the active global environment.
@@ -251,12 +241,17 @@ function requestCenterGetCashAdvances(payload) {
     const ss = rcDb_(company);
     const requests = rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER));
     const liquidations = rcRows_(ss.getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER));
+    const liquidatedByRequest = Object.create(null);
+    liquidations.forEach(l => {
+      if (["REJECTED","CANCELLED"].includes(String(l.STATUS || "").toUpperCase())) return;
+      const id = String(l.REQUEST_ID || "");
+      if (id) liquidatedByRequest[id] = (liquidatedByRequest[id] || 0) + Number(l.TOTAL_EXPENSES || 0);
+    });
     requests.forEach(r => {
       if (String(r.REQUESTOR_USER_ID) !== actor.userId ||
           String(r.REQUEST_TYPE || "").toUpperCase() !== "CASH ADVANCE (CA)" ||
           !r.RELEASED_DATE || !(Number(r.APPROVED_AMOUNT) > 0)) return;
-      const used = liquidations.filter(l => String(l.REQUEST_ID) === String(r.REQUEST_ID) && !["REJECTED","CANCELLED"].includes(String(l.STATUS).toUpperCase()))
-        .reduce((sum,l) => sum + Number(l.TOTAL_EXPENSES || 0), 0);
+      const used = liquidatedByRequest[String(r.REQUEST_ID)] || 0;
       const approved = Number(r.APPROVED_AMOUNT) || 0;
       const remaining = Math.max(0, approved - used);
       if (remaining > 0) advances.push({
@@ -338,11 +333,16 @@ function requestCenterGetAccountingRequests(payload) {
     const ss = rcDb_(company);
     const requests = rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER));
     const liquidations = rcRows_(ss.getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER));
+    const liquidatedByRequest = Object.create(null);
+    liquidations.forEach(l => {
+      if (["REJECTED","CANCELLED"].includes(String(l.STATUS || "").toUpperCase())) return;
+      const id = String(l.REQUEST_ID || "");
+      if (id) liquidatedByRequest[id] = (liquidatedByRequest[id] || 0) + Number(l.TOTAL_EXPENSES || 0);
+    });
     requests.forEach(r => {
       const isCA = String(r.REQUEST_TYPE || "").toUpperCase() === "CASH ADVANCE (CA)";
       const approved = Number(r.APPROVED_AMOUNT || 0);
-      const related = liquidations.filter(l => String(l.REQUEST_ID) === String(r.REQUEST_ID) && !["REJECTED","CANCELLED"].includes(String(l.STATUS).toUpperCase()));
-      const liquidated = related.reduce((sum,l) => sum + Number(l.TOTAL_EXPENSES || 0), 0);
+      const liquidated = liquidatedByRequest[String(r.REQUEST_ID)] || 0;
       const remaining = isCA && String(r.RELEASED_DATE || "") ? Math.max(0, approved - liquidated) : 0;
       let settlementStatus = "";
       if (isCA && String(r.RELEASED_DATE || "")) settlementStatus = remaining <= 0 ? "LIQUIDATED" : liquidated > 0 ? "PARTIALLY LIQUIDATED" : "UNLIQUIDATED";
