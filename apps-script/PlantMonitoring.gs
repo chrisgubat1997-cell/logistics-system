@@ -85,36 +85,37 @@ function getPlantMonitoringData(payload) {
         requiredDeliveryDate:rddIdx>=0?productionOrdersDate_(row[rddIdx]):"", items:[]
       };
     }
-    Object.keys(postedOrders).forEach(so=>{
-      for(let r=1;r<itemValues.length;r++){
-        const row=itemValues[r];
-        if(String(row[itemSoIdx]||"").trim()!==so) continue;
-        const id=itemIdIdx>=0?String(row[itemIdIdx]||"").trim():"";
-        if(!id) continue;
-        const ordered=Math.max(0,Number(row[qtyIdx]||0));
-        const p=progressById[id]||{completedQty:0,ongoingQty:0,onHoldQty:0,remarks:"",updatedAt:"",updatedBy:"",completedDate:""};
-        const completed=Math.min(ordered,Math.max(0,Number(p.completedQty)||0));
-        const hold=Math.min(Math.max(0,ordered-completed),Math.max(0,Number(p.onHoldQty)||0));
-        // Posted to Production means the item has been received by Production.
-        // Therefore every remaining, non-completed and non-held unit is ONGOING,
-        // even before the first completed-quantity update is recorded.
-        const ongoing=Math.max(0,ordered-completed-hold);
-        const pending=0;
-        let status="ONGOING";
-        if(completed>=ordered && ordered>0) status="COMPLETED";
-        else if(hold>0 && ongoing<=0) status="ON HOLD";
-        else if(hold>0) status="ON HOLD";
-        postedOrders[so].items.push({
-          soItemId:id,soNumber:so,jobOrder:postedOrders[so].jobOrder,
-          itemNumber:itemNoIdx>=0?String(row[itemNoIdx]||""):"",
-          itemName:nameIdx>=0?String(row[nameIdx]||""):"",
-          description:descIdx>=0?String(row[descIdx]||""):"",
-          unit:unitIdx>=0?String(row[unitIdx]||""):"",
-          orderedQty:ordered,completedQty:completed,ongoingQty:ongoing,onHoldQty:hold,pendingQty:pending,
-          remarks:String(p.remarks||""),updatedAt:String(p.updatedAt||""),updatedBy:String(p.updatedBy||""),completedDate:String(p.completedDate||""),status:status
-        });
-      }
-    });
+    // Index each Sales Order once, then walk the item sheet once.
+    // This avoids rescanning every item row for every posted Sales Order.
+    for(let r=1;r<itemValues.length;r++){
+      const row=itemValues[r];
+      const so=String(row[itemSoIdx]||"").trim();
+      const order=postedOrders[so];
+      if(!order) continue;
+      const id=itemIdIdx>=0?String(row[itemIdIdx]||"").trim():"";
+      if(!id) continue;
+      const ordered=Math.max(0,Number(row[qtyIdx]||0));
+      const p=progressById[id]||{completedQty:0,ongoingQty:0,onHoldQty:0,remarks:"",updatedAt:"",updatedBy:"",completedDate:""};
+      const completed=Math.min(ordered,Math.max(0,Number(p.completedQty)||0));
+      const hold=Math.min(Math.max(0,ordered-completed),Math.max(0,Number(p.onHoldQty)||0));
+      // Posted to Production means the item has been received by Production.
+      // Therefore every remaining, non-completed and non-held unit is ONGOING,
+      // even before the first completed-quantity update is recorded.
+      const ongoing=Math.max(0,ordered-completed-hold);
+      const pending=0;
+      let status="ONGOING";
+      if(completed>=ordered && ordered>0) status="COMPLETED";
+      else if(hold>0) status="ON HOLD";
+      order.items.push({
+        soItemId:id,soNumber:so,jobOrder:order.jobOrder,
+        itemNumber:itemNoIdx>=0?String(row[itemNoIdx]||""):"",
+        itemName:nameIdx>=0?String(row[nameIdx]||""):"",
+        description:descIdx>=0?String(row[descIdx]||""):"",
+        unit:unitIdx>=0?String(row[unitIdx]||""):"",
+        orderedQty:ordered,completedQty:completed,ongoingQty:ongoing,onHoldQty:hold,pendingQty:pending,
+        remarks:String(p.remarks||""),updatedAt:String(p.updatedAt||""),updatedBy:String(p.updatedBy||""),completedDate:String(p.completedDate||""),status:status
+      });
+    }
     const orders=Object.keys(postedOrders).map(so=>{
       const order=postedOrders[so], items=order.items;
       const total=items.length, completed=items.filter(x=>x.status==="COMPLETED").length;
@@ -166,11 +167,15 @@ function plantGetOrderRDD_(soNumber){
   return {rdd:""};
 }
 /* Import existing cumulative quantities once, using the last saved completion date. */
-function ensurePlantCompletionBaselines_(){
-  const p=getPlantProgressSheet_(),b=getPlantCompletionBatchSheet_(),pv=p.getDataRange().getValues(),ph=plantProgressHeaderMap_(p),bv=b.getDataRange().getValues(),bh={};
+function ensurePlantCompletionBaselines_(providedSalesOrderValues){
+  const p=getPlantProgressSheet_(),b=getPlantCompletionBatchSheet_();
+  const pv=p.getDataRange().getValues(),ph=plantProgressHeaderMap_(p),bv=b.getDataRange().getValues(),bh={};
   b.getRange(1,1,1,b.getLastColumn()).getValues()[0].forEach((v,i)=>{const k=String(v||"").trim().toUpperCase();if(k)bh[k]=i;});
   const logged={};for(let i=1;i<bv.length;i++){const id=String(bv[i][bh.SO_ITEM_ID]||"").trim();if(id)logged[id]=true;}
-  const soValues=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues(),soHeaders=soValues[0].map(v=>String(v||"").trim().toUpperCase()),soCol=soHeaders.indexOf("SO_NUMBER"),rddCol=soHeaders.indexOf("REQUIRED_DELIVERY_DATE"),rddBySO={};
+  const soValues=Array.isArray(providedSalesOrderValues)
+    ? providedSalesOrderValues
+    : getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
+  const soHeaders=soValues[0].map(v=>String(v||"").trim().toUpperCase()),soCol=soHeaders.indexOf("SO_NUMBER"),rddCol=soHeaders.indexOf("REQUIRED_DELIVERY_DATE"),rddBySO={};
   for(let i=1;i<soValues.length;i++){const so=String(soValues[i][soCol]||"").trim();if(so)rddBySO[so]=rddCol>=0?plantDateKey_(soValues[i][rddCol]):"";}
   const rows=[],now=formatDateTime(new Date());
   for(let i=1;i<pv.length;i++){
@@ -181,6 +186,7 @@ function ensurePlantCompletionBaselines_(){
     rows.push(PLANT_COMPLETION_HEADERS_.map(k=>data[k]===undefined?"":data[k]));logged[id]=true;
   }
   if(rows.length)b.getRange(b.getLastRow()+1,1,rows.length,PLANT_COMPLETION_HEADERS_.length).setValues(rows);
+  return {values:bv.concat(rows),headers:bh};
 }
 function appendPlantCompletionMovement_(item,payload,user,previousCompleted,newCompleted,rdd){
   const delta=newCompleted-previousCompleted;if(Math.abs(delta)<0.0000001)return;
@@ -194,8 +200,9 @@ function getProductionAccuracyDashboard(payload){
     payload=payload||{};const tz=Session.getScriptTimeZone(),now=new Date();
     const year=Number(payload.year)||Number(Utilities.formatDate(now,tz,"yyyy")),month=Number(payload.month)||Number(Utilities.formatDate(now,tz,"M"));
     if(month<1||month>12||year<2000||year>2100)throw new Error("Invalid production report month.");
-    ensurePlantCompletionBaselines_();
-    const so=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues(),it=getSheet(CONFIG.SHEETS.SALES_ORDER_ITEMS).getDataRange().getValues();
+    const so=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
+    const it=getSheet(CONFIG.SHEETS.SALES_ORDER_ITEMS).getDataRange().getValues();
+    const baselineData=ensurePlantCompletionBaselines_(so);
     const sh=so[0].map(v=>String(v||"").trim().toUpperCase()),ih=it[0].map(v=>String(v||"").trim().toUpperCase()),idx=(h,n)=>h.indexOf(n);
     const soIdx=idx(sh,"SO_NUMBER"),postIdx=idx(sh,"POSTED_TO_PRODUCTION"),postDateIdx=idx(sh,"PRODUCTION_POSTED_AT"),statusIdx=idx(sh,"STATUS"),itemSoIdx=idx(ih,"SO_NUMBER"),qtyIdx=idx(ih,"QTY");
     if(soIdx<0||itemSoIdx<0||qtyIdx<0)throw new Error("Sales Order quantity or posting columns are missing.");
@@ -203,7 +210,7 @@ function getProductionAccuracyDashboard(payload){
     for(let i=1;i<it.length;i++){const row=it[i],number=String(row[itemSoIdx]||"").trim();if(posted[number])posted[number].qty+=Math.max(0,Number(row[qtyIdx])||0);}
     const endKey=Utilities.formatDate(new Date(year,month,0,23,59,59),tz,"yyyy-MM-dd"),monthKey=year+"-"+String(month).padStart(2,"0");
     let receivedMonth=0,receivedToDate=0;Object.keys(posted).forEach(k=>{const p=posted[k];if(p.date.slice(0,7)===monthKey)receivedMonth+=p.qty;if(p.date<=endKey)receivedToDate+=p.qty;});
-    const bs=getPlantCompletionBatchSheet_(),bv=bs.getDataRange().getValues(),bh={};bs.getRange(1,1,1,bs.getLastColumn()).getValues()[0].forEach((v,i)=>{const k=String(v||"").trim().toUpperCase();if(k)bh[k]=i;});
+    const bv=baselineData.values,bh=baselineData.headers;
     const trend=[];for(let off=5;off>=0;off--){const d=new Date(year,month-1-off,1);trend.push({year:d.getFullYear(),month:d.getMonth()+1,label:Utilities.formatDate(d,tz,"MMM"),ahead:0,onTime:0,delayed:0,unclassified:0});}
     let completedMonth=0,completedToDate=0,ahead=0,onTime=0,delayed=0,unclassified=0;
     for(let i=1;i<bv.length;i++){const row=bv[i],date=plantDateKey_(row[bh.COMPLETED_DATE]),qty=Number(row[bh.COMPLETED_QTY]||0),soNumber=String(row[bh.SO_NUMBER]||"").trim();if(!date||!posted[soNumber]||date>endKey)continue;completedToDate+=qty;if(date.slice(0,7)!==monthKey)continue;completedMonth+=qty;const rawClass=String(row[bh.CLASSIFICATION]||"UNCLASSIFIED").trim().toUpperCase().replace(/-/g,"_").replace(/\s+/g,"_");const cls=rawClass==="ONTIME"?"ON_TIME":rawClass;if(cls==="AHEAD")ahead+=qty;else if(cls==="ON_TIME")onTime+=qty;else if(cls==="DELAYED")delayed+=qty;else unclassified+=qty;const t=trend.find(x=>x.year===Number(date.slice(0,4))&&x.month===Number(date.slice(5,7)));if(t){if(cls==="AHEAD")t.ahead+=qty;else if(cls==="ON_TIME")t.onTime+=qty;else if(cls==="DELAYED")t.delayed+=qty;else t.unclassified+=qty;}}
