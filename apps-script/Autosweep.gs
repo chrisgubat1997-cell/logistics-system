@@ -45,7 +45,7 @@ function autosweepDatabase_() {
     throw new Error("AUTOSWEEP_DATABASE_NOT_CONFIGURED: The shared Autosweep database is not configured for " + environment + " mode.");
   }
 
-  return SpreadsheetApp.openById(spreadsheetId);
+  return getSpreadsheetHandle_(spreadsheetId);
 }
 
 function autosweepEnsureSheets_() {
