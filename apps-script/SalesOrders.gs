@@ -19,47 +19,63 @@ function getSalesOrders(payload) {
     const payments = getAllRecords(CONFIG.SHEETS.PAYMENTS);
     const countedPaymentStatuses = ["RECEIVED", "PAID", "CONFIRMED", "COMPLETED", "POSTED"];
 
+    // Build lookup maps in one pass instead of filtering every detail sheet
+    // once for every Sales Order. This changes processing from repeated
+    // nested scans to linear passes over the source records.
+    const itemsBySO = Object.create(null);
+    soItems.forEach(function(item) {
+      const soNumber = String(item.SO_NUMBER || "").trim();
+      if (!soNumber) return;
+      if (!itemsBySO[soNumber]) itemsBySO[soNumber] = [];
+      itemsBySO[soNumber].push(item);
+    });
+
+    const deliveredDrSOById = Object.create(null);
+    const deliveredDrSOByNumber = Object.create(null);
+    drs.forEach(function(dr) {
+      const soNumber = String(dr.SO_NUMBER || "").trim();
+      if (!soNumber || String(dr.STATUS || "").trim().toUpperCase() !== "DELIVERED") return;
+      const drId = String(dr.DR_ID || "").trim();
+      const drNumber = String(dr.DR_NUMBER || "").trim();
+      if (drId) deliveredDrSOById[drId] = soNumber;
+      if (drNumber) deliveredDrSOByNumber[drNumber] = soNumber;
+    });
+
+    const deliveredQtyBySO = Object.create(null);
+    drItems.forEach(function(item) {
+      const owners = Object.create(null);
+      const drId = String(item.DR_ID || "").trim();
+      const drNumber = String(item.DR_NUMBER || "").trim();
+      if (drId && deliveredDrSOById[drId]) owners[deliveredDrSOById[drId]] = true;
+      if (drNumber && deliveredDrSOByNumber[drNumber]) owners[deliveredDrSOByNumber[drNumber]] = true;
+      const qty = Number(item.PICK_QTY || item.DELIVERED_QTY || item.QTY || item.QUANTITY || 0);
+      Object.keys(owners).forEach(function(soNumber) {
+        deliveredQtyBySO[soNumber] = (deliveredQtyBySO[soNumber] || 0) + qty;
+      });
+    });
+
+    const paidBySO = Object.create(null);
+    payments.forEach(function(payment) {
+      const soNumber = String(payment.SO_NUMBER || payment.SALES_ORDER || payment.SALES_ORDER_NUMBER || "").trim();
+      if (!soNumber) return;
+      if (!countedPaymentStatuses.includes(String(payment.PAYMENT_STATUS || payment.STATUS || "").trim().toUpperCase())) return;
+      paidBySO[soNumber] = (paidBySO[soNumber] || 0) +
+        Number(payment.SO_APPLIED_AMOUNT || payment.CASH_APPLIED_AMOUNT || payment.CURRENT_PAYMENT || payment.PAYMENT_AMOUNT || payment.AMOUNT || 0);
+    });
+
     const salesOrders = records.map(function(so) {
       const soNumber = String(so.SO_NUMBER || "").trim();
       const originalStatus = String(so.STATUS || "ACTIVE").trim().toUpperCase();
       if (!soNumber || ["CANCELLED", "CANCELED", "VOID", "VOIDED"].includes(originalStatus)) return so;
 
-      const items = soItems.filter(function(item) {
-        return String(item.SO_NUMBER || "").trim() === soNumber;
-      });
-      const relatedDRs = drs.filter(function(dr) {
-        return String(dr.SO_NUMBER || "").trim() === soNumber;
-      });
-      const deliveredDRs = relatedDRs.filter(function(dr) {
-        return String(dr.STATUS || "").trim().toUpperCase() === "DELIVERED";
-      });
-      const activeDRIds = {};
-      const activeDRNumbers = {};
-      deliveredDRs.forEach(function(dr) {
-        if (dr.DR_ID) activeDRIds[String(dr.DR_ID)] = true;
-        if (dr.DR_NUMBER) activeDRNumbers[String(dr.DR_NUMBER)] = true;
-      });
-
+      const items = itemsBySO[soNumber] || [];
       let orderedQty = 0;
-      let deliveredQty = 0;
       items.forEach(function(item) {
         orderedQty += Number(item.SO_QTY || item.ORDERED_QTY || item.QTY || item.QUANTITY || 0);
       });
-      drItems.forEach(function(item) {
-        const drId = String(item.DR_ID || "").trim();
-        const drNumber = String(item.DR_NUMBER || "").trim();
-        if ((drId && activeDRIds[drId]) || (drNumber && activeDRNumbers[drNumber])) {
-          deliveredQty += Number(item.PICK_QTY || item.DELIVERED_QTY || item.QTY || item.QUANTITY || 0);
-        }
-      });
 
-      let paidAmount = 0;
-      payments.forEach(function(payment) {
-        if (String(payment.SO_NUMBER || payment.SALES_ORDER || payment.SALES_ORDER_NUMBER || "").trim() !== soNumber) return;
-        if (!countedPaymentStatuses.includes(String(payment.PAYMENT_STATUS || payment.STATUS || "").trim().toUpperCase())) return;
-        paidAmount += Number(payment.SO_APPLIED_AMOUNT || payment.CASH_APPLIED_AMOUNT || payment.CURRENT_PAYMENT || payment.PAYMENT_AMOUNT || payment.AMOUNT || 0);
-      });
-
+      const deliveredQty = deliveredQtyBySO[soNumber] || 0;
+      const paidAmount = paidBySO[soNumber] || 0;
       const soTotal = Number(so.GRAND_TOTAL || so.SO_TOTAL || so.TOTAL_AMOUNT || so.TOTAL || 0);
       const paymentBalance = Math.max(0, Math.round((soTotal - paidAmount) * 100) / 100);
       const deliveryComplete = orderedQty > 0 && deliveredQty + 0.000001 >= orderedQty;
