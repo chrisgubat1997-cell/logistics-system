@@ -1,0 +1,47 @@
+/* =========================================================
+   LOGIS-TECH SYSTEM — GLOBAL TYPOGRAPHY DENSITY
+   Slightly smaller typography across all modules.
+========================================================= */
+html {
+  font-size: 15px !important;
+}
+
+body {
+  font-size: 15px !important;
+}
+
+/* Common text-bearing elements across loaded modules. */
+body :is(h1, h2, h3, h4, h5, h6, p, li, td, th, label, small, button, input, select, textarea, a) {
+  font-size: 0.94em !important;
+}
+
+/* Preserve readable hierarchy while tightening common system chrome. */
+.topbar-greeting,
+.company-context,
+.company-switch-btn,
+.profile-btn,
+.logout-btn,
+.sidebar .menu-btn,
+.sidebar .submenu-btn,
+.global-so-search,
+.global-so-search input,
+.page-header,
+.section-title,
+.card-title,
+.modal-title {
+  font-size: 0.94em !important;
+}
+
+/* Keep icons and compact status markers from becoming too small. */
+svg,
+.icon,
+[class*="icon"],
+.badge,
+.status-badge {
+  flex-shrink: 0;
+}
+
+/* Respect accessibility settings and avoid forcing text below a readable floor. */
+@media (max-width: 600px) {
+  html, body { font-size: 14px !important; }
+}
