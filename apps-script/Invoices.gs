@@ -13,20 +13,40 @@ function getInvoices(payload) {
   let records = getAllRecords(CONFIG.SHEETS.INVOICES);
   if (soNumber) records = records.filter(r => String(r.SO_NUMBER || "") === soNumber);
   if (invoiceNo) records = records.filter(r => String(r.INVOICE_NO || "") === invoiceNo);
+
   const items = getAllRecords(CONFIG.SHEETS.INVOICE_ITEMS);
   let sourceReferences = [];
   try { sourceReferences = getAllRecords("INVOICE_SOURCE_REFERENCES"); } catch (error) { sourceReferences = []; }
-  records = records.map(r => {
-    const child = items.filter(i =>
-      (r.INVOICE_ID && String(i.INVOICE_ID) === String(r.INVOICE_ID)) ||
-      (r.INVOICE_NO && String(i.INVOICE_NO) === String(r.INVOICE_NO))
-    );
+
+  // Pre-index invoice details and permanent source references once.
+  const itemIndexesById = Object.create(null);
+  const itemIndexesByNo = Object.create(null);
+  items.forEach(function(item, index) {
+    const id = String(item.INVOICE_ID || "");
+    const no = String(item.INVOICE_NO || "");
+    if (id) (itemIndexesById[id] || (itemIndexesById[id] = [])).push(index);
+    if (no) (itemIndexesByNo[no] || (itemIndexesByNo[no] = [])).push(index);
+  });
+
+  const sourceIndexesById = Object.create(null);
+  const sourceIndexesByNo = Object.create(null);
+  sourceReferences.forEach(function(ref, index) {
+    const id = String(ref.INVOICE_ID || "");
+    const no = String(ref.INVOICE_NO || "");
+    if (id) (sourceIndexesById[id] || (sourceIndexesById[id] = [])).push(index);
+    if (no) (sourceIndexesByNo[no] || (sourceIndexesByNo[no] = [])).push(index);
+  });
+
+  records = records.map(function(r) {
+    const id = String(r.INVOICE_ID || "");
+    const no = String(r.INVOICE_NO || "");
+    const itemIndexes = new Set((itemIndexesById[id] || []).concat(itemIndexesByNo[no] || []));
+    const child = Array.from(itemIndexes).map(index => items[index]);
     r.ITEMS = child;
     r.items = child;
-    const sources = sourceReferences.filter(ref =>
-      (r.INVOICE_ID && String(ref.INVOICE_ID || "") === String(r.INVOICE_ID)) ||
-      (r.INVOICE_NO && String(ref.INVOICE_NO || "") === String(r.INVOICE_NO))
-    );
+
+    const sourceIndexes = new Set((sourceIndexesById[id] || []).concat(sourceIndexesByNo[no] || []));
+    const sources = Array.from(sourceIndexes).map(index => sourceReferences[index]);
     r.SOURCE_REFERENCES = sources;
     r.sourceReferences = sources;
     return r;
