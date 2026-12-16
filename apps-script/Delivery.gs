@@ -19,6 +19,15 @@
    OPTIMIZED VERSION: 20261014-01
 ========================================================= */
 
+/**
+ * Dashboard summary only: the dashboard needs DR master status/date fields,
+ * not the per-DR item detail join.
+ */
+function getDashboardDeliveryReceipts(payload) {
+  const records = getAllRecords(CONFIG.SHEETS.DELIVERY_RECEIPTS);
+  return { success: true, deliveryReceipts: records, records: records, count: records.length };
+}
+
 function getDeliveryReceipts(payload) {
   payload = payload || {};
 
