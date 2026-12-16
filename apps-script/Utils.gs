@@ -470,6 +470,15 @@ function establishCompanyContext_(payload) {
   const token = String(payload.sessionToken || payload.session_token || "").trim();
   if (!token) throw new Error("AUTH_REQUIRED: Please log out and log in again.");
 
+  const environmentVersion = getDatabaseEnvironmentVersion_();
+  // routeRequest() establishes this context before dispatching a protected
+  // action. Reuse it when authorizeRole_() validates the same request token.
+  if (ACTIVE_COMPANY_CONTEXT_ &&
+      ACTIVE_COMPANY_CONTEXT_.sessionToken === token &&
+      ACTIVE_COMPANY_CONTEXT_.environmentVersion === environmentVersion) {
+    return ACTIVE_COMPANY_CONTEXT_;
+  }
+
   const sessionJson = CacheService.getScriptCache().get("LOGISTECH_SESSION_" + token);
   if (!sessionJson) throw new Error("SESSION_EXPIRED: Your session expired. Please log in again.");
 
@@ -532,7 +541,9 @@ function establishCompanyContext_(payload) {
     username: String(session.username || ""),
     role: indexes.role >= 0 ? String(matched[indexes.role] || "").trim().toUpperCase() : "",
     status: String(matched[indexes.status] || "").trim().toUpperCase(),
-    spreadsheetId: spreadsheetId
+    spreadsheetId: spreadsheetId,
+    sessionToken: token,
+    environmentVersion: environmentVersion
   };
   return ACTIVE_COMPANY_CONTEXT_;
 }
@@ -548,33 +559,19 @@ function authorizeRole_(payload, allowedRoles) {
   allowedRoles = Array.isArray(allowedRoles) ? allowedRoles : [];
   const companyContext = establishCompanyContext_(payload);
 
-  const sessionToken = String(payload.sessionToken || "").trim();
-  if (!sessionToken) {
+  const sessionToken = String(payload.sessionToken || payload.session_token || "").trim();
+  if (!sessionToken || companyContext.sessionToken !== sessionToken) {
     throw new Error("AUTH_REQUIRED: Please log out and log in again.");
   }
 
-  const cache = CacheService.getScriptCache();
-  const sessionJson = cache.get("LOGISTECH_SESSION_" + sessionToken);
-  if (!sessionJson) {
-    throw new Error("SESSION_EXPIRED: Your session expired. Please log in again.");
-  }
-
-  let session;
-  try {
-    session = JSON.parse(sessionJson);
-  } catch (error) {
-    throw new Error("INVALID_SESSION: Please log in again.");
-  }
-  assertSessionEnvironment_(session);
-
   /*
-   * establishCompanyContext_ has already read the central USERS sheet
-   * and matched this session. Reuse that same live row for role checks
-   * instead of reading the entire USERS sheet a second time.
+   * routeRequest() and establishCompanyContext_ already validated the
+   * live server session and central USERS record for this exact token.
+   * Reuse that request-scoped context for role authorization.
    */
   let role = String(companyContext.role || "").trim().toUpperCase();
 
-  // Compatibility fallback for older USERS layouts without a ROLE column.
+  // Compatibility fallback for older USERS layouts without a populated ROLE column.
   if (!role) {
     const sheet = getSheet("USERS");
     const values = sheet.getDataRange().getValues();
