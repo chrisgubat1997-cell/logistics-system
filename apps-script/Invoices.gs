@@ -6,6 +6,15 @@
    logActivity and touchSyncVersion helpers.
 ========================================================= */
 
+/**
+ * Dashboard summary only: invoice master rows are sufficient for KPI cards.
+ * Avoid loading invoice items and source-reference joins on every dashboard load.
+ */
+function getDashboardInvoices(payload) {
+  const records = getAllRecords(CONFIG.SHEETS.INVOICES);
+  return { success: true, invoices: records, records: records, count: records.length };
+}
+
 function getInvoices(payload) {
   payload = payload || {};
   const soNumber = String(payload.soNumber || payload.SO_NUMBER || "").trim();
