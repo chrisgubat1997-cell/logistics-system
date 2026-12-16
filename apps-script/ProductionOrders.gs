@@ -4,56 +4,27 @@
    ========================================================= */
 
 function requireProductionOrdersUser_(payload, allowedRoles) {
-  payload = payload || {};
-  const token = String(payload.sessionToken || payload.session_token || "").trim();
-  if (!token) throw new Error("Your login session is missing. Please log in again.");
-  const cached = CacheService.getScriptCache().get("LOGISTECH_SESSION_" + token);
-  if (!cached) throw new Error("Your login session expired. Please log in again.");
-  let session;
-  try { session = JSON.parse(cached); }
-  catch (error) { throw new Error("Invalid login session. Please log in again."); }
-  const sessionUsername = String(session.username || "").trim().toLowerCase();
-  const sessionUserId = String(session.userId || "").trim();
-  if (!sessionUsername || !sessionUserId) throw new Error("Invalid login session. Please log in again.");
-
-  const usersSheet = getSheet(CONFIG.SHEETS.USERS);
-  const users = usersSheet.getDataRange().getValues();
-  if (users.length < 2) throw new Error("User account records are unavailable.");
-  const headers = users[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
-  const userIdIndex = headers.indexOf("USER_ID");
-  const usernameIndex = headers.indexOf("USERNAME");
-  const roleIndex = headers.indexOf("ROLE");
-  const statusIndex = headers.indexOf("STATUS");
-  if ([userIdIndex, usernameIndex, roleIndex, statusIndex].some(function(index) { return index < 0; })) {
-    throw new Error("The USERS sheet is missing required authorization columns.");
-  }
-  let matched = null;
-  for (let i = 1; i < users.length; i++) {
-    if (String(users[i][usernameIndex] || "").trim().toLowerCase() === sessionUsername &&
-        String(users[i][userIdIndex] || "").trim() === sessionUserId) {
-      matched = users[i];
-      break;
-    }
-  }
-  if (!matched) throw new Error("The logged-in user account could not be verified.");
-  if (String(matched[statusIndex] || "").trim().toUpperCase() !== "ACTIVE") throw new Error("This user account is not active.");
-  const role = String(matched[roleIndex] || "").trim().toUpperCase();
-  if (allowedRoles.indexOf(role) < 0) throw new Error("Access denied for this Production Orders action.");
-  return { userId: String(matched[userIdIndex] || ""), username: String(matched[usernameIndex] || ""), role: role };
+  // routeRequest() has already established the authenticated company context.
+  // Reuse the central USERS row instead of reading a second USERS sheet here.
+  const account = authorizeRole_(payload, allowedRoles || []);
+  return {
+    userId: String(account.userId || ""),
+    username: String(account.username || ""),
+    role: String(account.role || "").trim().toUpperCase()
+  };
 }
 
 function ensureProductionOrderColumns_(sheet) {
   let values = sheet.getDataRange().getValues();
   if (!values.length) throw new Error("SALES_ORDERS has no header row.");
   let headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
-  ["POSTED_TO_PRODUCTION", "PRODUCTION_POSTED_AT", "PRODUCTION_POSTED_BY"].forEach(function(name) {
-    if (headers.indexOf(name) < 0) {
-      sheet.getRange(1, headers.length + 1).setValue(name);
-      headers.push(name);
-    }
-  });
-  values = sheet.getDataRange().getValues();
-  headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
+  const missing = ["POSTED_TO_PRODUCTION", "PRODUCTION_POSTED_AT", "PRODUCTION_POSTED_BY"]
+    .filter(function(name) { return headers.indexOf(name) < 0; });
+  if (missing.length) {
+    sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+    values = sheet.getDataRange().getValues();
+    headers = values[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
+  }
   return { values: values, headers: headers };
 }
 
@@ -69,12 +40,12 @@ function getProductionNotificationsSheet_(spreadsheet) {
   }
   const lastColumn = Math.max(sheet.getLastColumn(), 1);
   const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(value) { return String(value || "").trim().toUpperCase(); });
-  requiredHeaders.forEach(function(header) {
-    if (headers.indexOf(header) < 0) {
-      sheet.getRange(1, headers.length + 1).setValue(header);
-      headers.push(header);
-    }
+  const missingHeaders = requiredHeaders.filter(function(header) {
+    return headers.indexOf(header) < 0;
   });
+  if (missingHeaders.length) {
+    sheet.getRange(1, headers.length + 1, 1, missingHeaders.length).setValues([missingHeaders]);
+  }
   return sheet;
 }
 
@@ -140,9 +111,11 @@ function postSalesOrderToProduction(payload) {
 
     // Commit the Production posting status first. Secondary notifications/logging
     // must not turn a successful posting into a misleading failure response.
-    sheet.getRange(rowNumber, postIndex + 1).setValue("POSTED");
-    sheet.getRange(rowNumber, postedAtIndex + 1).setValue(now);
-    sheet.getRange(rowNumber, postedByIndex + 1).setValue(user.username);
+    const updatedRow = values[target].slice();
+    updatedRow[postIndex] = "POSTED";
+    updatedRow[postedAtIndex] = now;
+    updatedRow[postedByIndex] = user.username;
+    sheet.getRange(rowNumber, 1, 1, headers.length).setValues([updatedRow]);
     SpreadsheetApp.flush();
 
     const client = clientIndex >= 0 ? String(values[target][clientIndex] || "").trim() : "";
@@ -343,11 +316,18 @@ function markProductionNotificationsRead(payload) {
     const readIndex = headers.indexOf("READ_AT");
     const now = formatDateTime(new Date());
     let updated = 0;
+    const readValues = [];
     for (let i = 1; i < values.length; i++) {
-      if (String(values[i][recipientIndex] || "").trim() === user.userId && !String(values[i][readIndex] || "").trim()) {
-        sheet.getRange(i + 1, readIndex + 1).setValue(now);
+      const currentReadAt = String(values[i][readIndex] || "").trim();
+      if (String(values[i][recipientIndex] || "").trim() === user.userId && !currentReadAt) {
+        values[i][readIndex] = now;
         updated++;
       }
+      readValues.push([values[i][readIndex] || ""]);
+    }
+    // One column write replaces one Spreadsheet service call per notification.
+    if (updated && readValues.length) {
+      sheet.getRange(2, readIndex + 1, readValues.length, 1).setValues(readValues);
     }
     return { success: true, message: updated + " notification(s) marked as read.", updated: updated };
   } catch (error) {
