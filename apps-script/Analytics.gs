@@ -37,6 +37,25 @@ function getFleetAnalyticsData() {
 }
 
 /**
+ * Dashboard-only Fleet payload.
+ * The dashboard needs vehicle and delivery records, not the full Fleet
+ * transaction history (trip tickets, fuel, maintenance and DR monitoring).
+ */
+function getFleetDashboardData() {
+  const vehicles = getAllRecords(CONFIG.SHEETS.VEHICLES);
+  const deliveries = getAllRecords("DELIVERIES");
+  return {
+    success: true,
+    vehicles: vehicles,
+    deliveries: deliveries,
+    count: {
+      vehicles: vehicles.length,
+      deliveries: deliveries.length
+    }
+  };
+}
+
+/**
  * POST API: save a Fleet Data Entry record.
  * payload = { recordType: "tripTicket|fuel|maintenance|delivery|dr", record: {...} }
  */
