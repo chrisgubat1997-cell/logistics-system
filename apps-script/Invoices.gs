@@ -212,30 +212,82 @@ function _finAttachInvoiceSources_(invoice) {
   return invoice;
 }
 
-function _finAttachPaymentInvoiceLinks_(payment) {
+function _finBuildPaymentInvoiceLinkContext_() {
+  const refs = getAllRecords("INVOICE_SOURCE_REFERENCES").filter(function(ref) {
+    const type = String(ref.SOURCE_TYPE || "").trim().toUpperCase();
+    return type === "DP" || type === "FP";
+  });
+  const invoices = getAllRecords(CONFIG.SHEETS.INVOICES);
+  const refsByPaymentId = Object.create(null);
+  const refsByPaymentNo = Object.create(null);
+  refs.forEach(function(ref, index) {
+    const id = String(ref.SOURCE_ID || "").trim();
+    const no = String(ref.SOURCE_NUMBER || "").trim();
+    if (id) (refsByPaymentId[id] || (refsByPaymentId[id] = [])).push(index);
+    if (no) (refsByPaymentNo[no] || (refsByPaymentNo[no] = [])).push(index);
+  });
+  const invoicesById = Object.create(null);
+  const invoicesByNo = Object.create(null);
+  invoices.forEach(function(invoice) {
+    const id = String(invoice.INVOICE_ID || "").trim();
+    const no = String(invoice.INVOICE_NO || "").trim();
+    if (id && !invoicesById[id]) invoicesById[id] = invoice;
+    if (no && !invoicesByNo[no]) invoicesByNo[no] = invoice;
+  });
+  return {
+    refs: refs,
+    refsByPaymentId: refsByPaymentId,
+    refsByPaymentNo: refsByPaymentNo,
+    invoicesById: invoicesById,
+    invoicesByNo: invoicesByNo
+  };
+}
+
+function _finAttachPaymentInvoiceLinks_(payment, context) {
   if (!payment) return payment;
   const paymentId = String(payment.PAYMENT_ID || "").trim();
   const paymentNo = String(payment.PAYMENT_NO || "").trim();
-  const refs = getAllRecords("INVOICE_SOURCE_REFERENCES").filter(function(ref) {
-    const type = String(ref.SOURCE_TYPE || "").trim().toUpperCase();
-    if (type !== "DP" && type !== "FP") return false;
-    const sourceId = String(ref.SOURCE_ID || "").trim();
-    const sourceNo = String(ref.SOURCE_NUMBER || "").trim();
-    return (paymentId && sourceId === paymentId) || (paymentNo && sourceNo === paymentNo);
-  });
-  const activeInvoices = getAllRecords(CONFIG.SHEETS.INVOICES);
-  const linked = refs.map(function(ref) {
-    const invoice = activeInvoices.find(function(row) {
-      return String(row.INVOICE_ID || "").trim() === String(ref.INVOICE_ID || "").trim() ||
-        String(row.INVOICE_NO || "").trim() === String(ref.INVOICE_NO || "").trim();
+  let linked = [];
+
+  if (context) {
+    const indexes = new Set(
+      (context.refsByPaymentId[paymentId] || []).concat(context.refsByPaymentNo[paymentNo] || [])
+    );
+    linked = Array.from(indexes).map(function(index) {
+      const ref = context.refs[index];
+      const invoiceId = String(ref.INVOICE_ID || "").trim();
+      const invoiceNo = String(ref.INVOICE_NO || "").trim();
+      const invoice = context.invoicesById[invoiceId] || context.invoicesByNo[invoiceNo] || null;
+      return {
+        INVOICE_ID: ref.INVOICE_ID || (invoice && invoice.INVOICE_ID) || "",
+        INVOICE_NO: ref.INVOICE_NO || (invoice && invoice.INVOICE_NO) || "",
+        SOURCE_TYPE: ref.SOURCE_TYPE,
+        STATUS: invoice ? invoice.STATUS || "" : ""
+      };
+    }).filter(function(row) { return row.INVOICE_NO; });
+  } else {
+    const refs = getAllRecords("INVOICE_SOURCE_REFERENCES").filter(function(ref) {
+      const type = String(ref.SOURCE_TYPE || "").trim().toUpperCase();
+      if (type !== "DP" && type !== "FP") return false;
+      const sourceId = String(ref.SOURCE_ID || "").trim();
+      const sourceNo = String(ref.SOURCE_NUMBER || "").trim();
+      return (paymentId && sourceId === paymentId) || (paymentNo && sourceNo === paymentNo);
     });
-    return {
-      INVOICE_ID: ref.INVOICE_ID || (invoice && invoice.INVOICE_ID) || "",
-      INVOICE_NO: ref.INVOICE_NO || (invoice && invoice.INVOICE_NO) || "",
-      SOURCE_TYPE: ref.SOURCE_TYPE,
-      STATUS: invoice ? invoice.STATUS || "" : ""
-    };
-  }).filter(function(row) { return row.INVOICE_NO; });
+    const activeInvoices = getAllRecords(CONFIG.SHEETS.INVOICES);
+    linked = refs.map(function(ref) {
+      const invoice = activeInvoices.find(function(row) {
+        return String(row.INVOICE_ID || "").trim() === String(ref.INVOICE_ID || "").trim() ||
+          String(row.INVOICE_NO || "").trim() === String(ref.INVOICE_NO || "").trim();
+      });
+      return {
+        INVOICE_ID: ref.INVOICE_ID || (invoice && invoice.INVOICE_ID) || "",
+        INVOICE_NO: ref.INVOICE_NO || (invoice && invoice.INVOICE_NO) || "",
+        SOURCE_TYPE: ref.SOURCE_TYPE,
+        STATUS: invoice ? invoice.STATUS || "" : ""
+      };
+    }).filter(function(row) { return row.INVOICE_NO; });
+  }
+
   payment.LINKED_INVOICES = linked;
   payment.LINKED_INVOICE_NOS = linked.map(function(row) { return row.INVOICE_NO; });
   if (linked.length) {
