@@ -272,8 +272,11 @@ case "getCustomerCreditTransactions":
   case "createRevolvingFundReplenishment":
   return createRevolvingFundReplenishment(payload);
 
+  case "getFleetDashboardData":
+    return getFleetDashboardData(payload);
+
   case "getFleetAnalyticsData":
-  return getFleetAnalyticsData(payload);
+    return getFleetAnalyticsData(payload);
       
       case "saveFleetRecord":
   return saveFleetRecord(payload);
