@@ -334,6 +334,14 @@ function createDeliveryReceipt(payload) {
     const soItems = allSOItems.filter(function (item) {
       return String(item.SO_NUMBER || "") === soNumber;
     });
+    const soItemsById = Object.create(null);
+    const soItemsByNumber = Object.create(null);
+    soItems.forEach(function(item) {
+      const id = String(item.SO_ITEM_ID || "").trim();
+      const number = String(item.ITEM_NUMBER || "").trim();
+      if (id && !soItemsById[id]) soItemsById[id] = item;
+      if (number) (soItemsByNumber[number] || (soItemsByNumber[number] = [])).push(item);
+    });
 
     if (!soItems.length) {
       throw new Error(
@@ -381,82 +389,53 @@ function createDeliveryReceipt(payload) {
        Cancelled DRs are excluded.
     ----------------------------------------------------- */
 
-    const drStatusById = {};
-    const drStatusByNumber = {};
+    const drStatusById = Object.create(null);
+    const drStatusByNumber = Object.create(null);
+    const drIndexById = Object.create(null);
+    const drIndexByNumber = Object.create(null);
 
-    existingDRs.forEach(function (dr) {
-      const status = String(
-        dr.STATUS || ""
-      ).toUpperCase();
-
-      if (dr.DR_ID) {
-        drStatusById[String(dr.DR_ID)] = status;
+    existingDRs.forEach(function (dr, index) {
+      const status = String(dr.STATUS || "").toUpperCase();
+      const id = String(dr.DR_ID || "").trim();
+      const number = String(dr.DR_NUMBER || "").trim();
+      if (id) {
+        drStatusById[id] = status;
+        if (drIndexById[id] === undefined) drIndexById[id] = index;
       }
-
-      if (dr.DR_NUMBER) {
-        drStatusByNumber[String(dr.DR_NUMBER)] = status;
+      if (number) {
+        drStatusByNumber[number] = status;
+        if (drIndexByNumber[number] === undefined) drIndexByNumber[number] = index;
       }
     });
 
+    // Resolve parent DRs and aggregate delivered quantities once.
+    // The previous implementation scanned all DR items and searched the
+    // DR master sheet again for every requested SO item.
+    const deliveredByItemIdentity = Object.create(null);
+    existingDRItems.forEach(function(item) {
+      const drId = String(item.DR_ID || "").trim();
+      const drNumber = String(item.DR_NUMBER || "").trim();
+      const idIndex = drId && drIndexById[drId] !== undefined ? drIndexById[drId] : Infinity;
+      const numberIndex = drNumber && drIndexByNumber[drNumber] !== undefined ? drIndexByNumber[drNumber] : Infinity;
+      const parentIndex = Math.min(idIndex, numberIndex);
+      if (!Number.isFinite(parentIndex)) return;
 
-    function _drIsCancelled(item) {
-      let status = "";
+      const parentStatus = String(existingDRs[parentIndex].STATUS || "").toUpperCase();
+      if (parentStatus === "CANCELLED") return;
 
-      if (item.DR_ID) {
-        status = drStatusById[String(item.DR_ID)] || "";
-      }
-
-      if (!status && item.DR_NUMBER) {
-        status =
-          drStatusByNumber[String(item.DR_NUMBER)] || "";
-      }
-
-      return status === "CANCELLED";
-    }
-
+      const itemId = String(item.SO_ITEM_ID || "").trim();
+      const itemNumber = String(item.ITEM_NUMBER || "").trim();
+      const identity = itemId ? "ID:" + itemId : (itemNumber ? "ITEM:" + itemNumber : "");
+      if (!identity) return;
+      deliveredByItemIdentity[identity] = (deliveredByItemIdentity[identity] || 0) +
+        Number(item.PICK_QTY || item.DELIVERED_QTY || 0);
+    });
 
     function _drPreviouslyDelivered(soItemId, itemNumber) {
-      let total = 0;
       const targetId = String(soItemId || "").trim();
       const targetNumber = String(itemNumber || "").trim();
-
-      existingDRItems.forEach(function (item) {
-        if (_drIsCancelled(item)) return;
-
-        const existingItemId = String(item.SO_ITEM_ID || "").trim();
-        const existingItemNumber = String(item.ITEM_NUMBER || "").trim();
-
-        // Prefer the unique SO item ID. When legacy SO rows have no ID,
-        // use ITEM_NUMBER so different panel numbers remain independent.
-        const sameItem = targetId
-          ? existingItemId === targetId
-          : (!existingItemId && targetNumber && existingItemNumber === targetNumber);
-
-        if (!sameItem) return;
-
-        const parentDR = existingDRs.find(function (dr) {
-          const sameId =
-            dr.DR_ID &&
-            item.DR_ID &&
-            String(dr.DR_ID) === String(item.DR_ID);
-
-          const sameNumber =
-            dr.DR_NUMBER &&
-            item.DR_NUMBER &&
-            String(dr.DR_NUMBER) === String(item.DR_NUMBER);
-
-          return sameId || sameNumber;
-        });
-
-        if (!parentDR) return;
-
-        const status = String(parentDR.STATUS || "").toUpperCase();
-        if (status === "CANCELLED") return;
-
-        total += Number(item.PICK_QTY || item.DELIVERED_QTY || 0);
-      });
-
-      return total;
+      const identity = targetId ? "ID:" + targetId : "ITEM:" + targetNumber;
+      return deliveredByItemIdentity[identity] || 0;
     }
 
 
@@ -484,17 +463,10 @@ function createDeliveryReceipt(payload) {
       // Resolve the item against the selected SO. Prefer the unique SO_ITEM_ID.
       // If the browser is holding an older/legacy item ID, safely fall back to
       // ITEM_NUMBER only when that number identifies exactly one row in this SO.
-      let soItem = soItemId
-        ? soItems.find(function (item) {
-            return String(item.SO_ITEM_ID || "").trim() === soItemId;
-          })
-        : null;
+      let soItem = soItemId ? (soItemsById[soItemId] || null) : null;
 
       if (!soItem && itemNumber) {
-        const matchingNumberItems = soItems.filter(function (item) {
-          return String(item.ITEM_NUMBER || "").trim() === itemNumber;
-        });
-
+        const matchingNumberItems = soItemsByNumber[itemNumber] || [];
         if (matchingNumberItems.length === 1) {
           soItem = matchingNumberItems[0];
         } else if (matchingNumberItems.length > 1) {
