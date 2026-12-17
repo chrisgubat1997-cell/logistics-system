@@ -388,14 +388,14 @@ function sendMessagingMessage(payload) {
 function uploadMessagingAttachment(payload) {
   const account = authorizeRole_(payload, MESSAGING_ALLOWED_ROLES_);
   const threadId = String(payload.threadId || "").trim();
-  const fileName = String(payload.fileName || "").trim().replace(/[\\\\/]/g, "_").substring(0, 180);
+  const fileName = String(payload.fileName || "").trim().replace(/[\\\/]/g, "_").substring(0, 180);
   const mimeType = String(payload.mimeType || "application/octet-stream").trim().toLowerCase();
-  const base64 = String(payload.fileBase64 || "").replace(/^data:[^,]*;base64,/i, "").replace(/\\s/g, "");
+  const base64 = String(payload.fileBase64 || "").replace(/^data:[^,]*;base64,/i, "").replace(/\s/g, "");
   const caption = String(payload.messageBody || payload.caption || "").trim().substring(0, 1000);
   if (!threadId) throw new Error("THREAD_ID is required.");
   if (!fileName || !base64) throw new Error("Choose a file to upload.");
   if (base64.length > 7 * 1024 * 1024) throw new Error("File is too large. Maximum upload size is 5 MB.");
-  const allowedMime = /^(application\\/pdf|application\\/msword|application\\/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|spreadsheetml\\.sheet|presentationml\\.presentation)|application\\/vnd\\.ms-excel|application\\/vnd\\.ms-powerpoint|application\\/vnd\\.oasis\\.opendocument\\.(text|spreadsheet|presentation)|text\\/(plain|csv)|image\\/(jpeg|png|gif|webp))$/i;
+  const allowedMime = /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|application\/vnd\.ms-excel|application\/vnd\.ms-powerpoint|application\/vnd\.oasis\.opendocument\.(text|spreadsheet|presentation)|text\/(plain|csv)|image\/(jpeg|png|gif|webp))$/i;
   if (!allowedMime.test(mimeType)) throw new Error("Unsupported file type. Upload PDF, Office documents, CSV, TXT, or common images only.");
   const bytes = Utilities.base64Decode(base64);
   if (bytes.length > 5 * 1024 * 1024) throw new Error("File is too large. Maximum upload size is 5 MB.");
