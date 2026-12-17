@@ -22,7 +22,7 @@ const MESSAGING_HEADERS_ = {
     "MESSAGE_ID", "THREAD_ID", "SENDER_USER_ID", "SENDER_USERNAME",
     "SENDER_FULL_NAME", "MESSAGE_TYPE", "MESSAGE_BODY",
     "ATTACHMENT_ID", "ATTACHMENT_NAME", "SENT_AT",
-    "EDITED_AT", "STATUS"
+    "EDITED_AT", "STATUS", "ATTACHMENT_MIME_TYPE", "ATTACHMENT_SIZE"
   ],
   MESSAGES_READ_STATUS: [
     "THREAD_ID", "USER_ID", "LAST_READ_MESSAGE_ID", "LAST_READ_AT"
@@ -301,6 +301,8 @@ function getMessagingMessages(payload) {
       messageBody: message.MESSAGE_BODY,
       attachmentId: message.ATTACHMENT_ID,
       attachmentName: message.ATTACHMENT_NAME,
+      attachmentMimeType: message.ATTACHMENT_MIME_TYPE || "",
+      attachmentSize: Number(message.ATTACHMENT_SIZE || 0),
       sentAt: message.SENT_AT,
       editedAt: message.EDITED_AT
     };
@@ -379,6 +381,82 @@ function sendMessagingMessage(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/* Upload a file to the shared messaging folder. Access is checked before Drive is touched. */
+function uploadMessagingAttachment(payload) {
+  const account = authorizeRole_(payload, MESSAGING_ALLOWED_ROLES_);
+  const threadId = String(payload.threadId || "").trim();
+  const fileName = String(payload.fileName || "").trim().replace(/[\\\\/]/g, "_").substring(0, 180);
+  const mimeType = String(payload.mimeType || "application/octet-stream").trim().toLowerCase();
+  const base64 = String(payload.fileBase64 || "").replace(/^data:[^,]*;base64,/i, "").replace(/\\s/g, "");
+  const caption = String(payload.messageBody || payload.caption || "").trim().substring(0, 1000);
+  if (!threadId) throw new Error("THREAD_ID is required.");
+  if (!fileName || !base64) throw new Error("Choose a file to upload.");
+  if (base64.length > 7 * 1024 * 1024) throw new Error("File is too large. Maximum upload size is 5 MB.");
+  const allowedMime = /^(application\\/pdf|application\\/msword|application\\/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|spreadsheetml\\.sheet|presentationml\\.presentation)|application\\/vnd\\.ms-excel|application\\/vnd\\.ms-powerpoint|application\\/vnd\\.oasis\\.opendocument\\.(text|spreadsheet|presentation)|text\\/(plain|csv)|image\\/(jpeg|png|gif|webp))$/i;
+  if (!allowedMime.test(mimeType)) throw new Error("Unsupported file type. Upload PDF, Office documents, CSV, TXT, or common images only.");
+  const bytes = Utilities.base64Decode(base64);
+  if (bytes.length > 5 * 1024 * 1024) throw new Error("File is too large. Maximum upload size is 5 MB.");
+
+  const thread = findRecord(CONFIG.SHEETS.MESSAGES_THREADS, "THREAD_ID", threadId);
+  if (!thread || String(thread.STATUS || "ACTIVE").toUpperCase() !== "ACTIVE") throw new Error("Active conversation not found.");
+  assertMessagingThreadAccess_(thread, account.userId);
+
+  const folder = getOrCreateFolder(getRootFolder(), "11_MESSAGE_ATTACHMENTS");
+  const file = folder.createFile(Utilities.newBlob(bytes, mimeType, fileName));
+  const now = new Date();
+  const messageId = generateId("MSG");
+  const preview = "[File] " + fileName + (caption ? " — " + caption : "");
+  try {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      getSheet(CONFIG.SHEETS.MESSAGES).appendRow([
+        messageId, threadId, account.userId, account.username,
+        getMessagingFullName_(account.userId) || account.username,
+        "FILE", caption, file.getId(), fileName, now, "", "ACTIVE",
+        mimeType, bytes.length
+      ]);
+      updateMessagingThreadLastMessage_(threadId, {
+        messageId: messageId, sentAt: now,
+        senderName: getMessagingFullName_(account.userId) || account.username,
+        preview: preview
+      });
+      upsertMessagingReadStatus_(threadId, account.userId, messageId, now);
+    } finally { lock.releaseLock(); }
+  } catch (error) {
+    try { file.setTrashed(true); } catch (cleanupError) {}
+    throw error;
+  }
+  return { success: true, message: "Attachment uploaded.", messageId: messageId,
+    threadId: threadId, fileName: fileName, fileSize: bytes.length,
+    sentAt: formatDateTime(now) };
+}
+
+/* Return bytes only when this exact file belongs to an accessible thread message. */
+function getMessagingAttachment(payload) {
+  const account = authorizeRole_(payload, MESSAGING_ALLOWED_ROLES_);
+  const threadId = String(payload.threadId || "").trim();
+  const messageId = String(payload.messageId || "").trim();
+  if (!threadId || !messageId) throw new Error("THREAD_ID and MESSAGE_ID are required.");
+  const thread = findRecord(CONFIG.SHEETS.MESSAGES_THREADS, "THREAD_ID", threadId);
+  if (!thread) throw new Error("Conversation not found.");
+  assertMessagingThreadAccess_(thread, account.userId);
+  const message = getAllRecords(CONFIG.SHEETS.MESSAGES).filter(function(row) {
+    return String(row.THREAD_ID) === threadId && String(row.MESSAGE_ID) === messageId &&
+      String(row.MESSAGE_TYPE).toUpperCase() === "FILE" &&
+      String(row.STATUS || "ACTIVE").toUpperCase() === "ACTIVE";
+  })[0];
+  if (!message || !message.ATTACHMENT_ID) throw new Error("Attachment not found in this conversation.");
+  const blob = DriveApp.getFileById(String(message.ATTACHMENT_ID)).getBlob();
+  return {
+    success: true,
+    fileName: String(message.ATTACHMENT_NAME || blob.getName()),
+    mimeType: String(message.ATTACHMENT_MIME_TYPE || blob.getContentType() || "application/octet-stream"),
+    fileBase64: Utilities.base64Encode(blob.getBytes())
+  };
 }
 
 function markMessagingThreadRead(payload) {
