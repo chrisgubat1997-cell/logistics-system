@@ -218,3 +218,17 @@ html[data-theme="dark"] .messages-app .mail-header p,html[data-theme="dark"] .me
 html[data-theme="dark"] .messages-app .mail-message-status.is-sending,html[data-theme="dark"] .messages-app .mail-message-status.is-sent{color:#a8b5c8}
 @media(prefers-reduced-motion:reduce){.mail-message-status.is-sending img{animation:none}}
 
+
+/* Sales Order message attachments */
+.mail-send-actions{display:flex;align-items:center;gap:8px}
+.mail-attach-btn{border:1px solid var(--mail-border);background:var(--surface-card,#fff);color:var(--text-primary,#334155);border-radius:9px;padding:9px 12px;font-size:10.5px;font-weight:700;cursor:pointer}
+.mail-attach-btn:disabled{opacity:.55;cursor:wait}
+.mail-attachment-card{display:flex;align-items:center;gap:10px;width:min(100%,340px);margin-top:7px;padding:11px 12px;border:1px solid var(--mail-border);border-radius:11px;background:var(--surface-card,#fff);color:var(--text-primary,#172033);text-align:left;cursor:pointer}
+.mail-attachment-card:hover{border-color:var(--mail-blue);background:var(--mail-hover,rgba(37,99,235,.04))}
+.mail-attachment-icon{font-size:21px;flex:0 0 auto}
+.mail-attachment-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.mail-attachment-copy strong{font-size:10.5px;overflow-wrap:anywhere}
+.mail-attachment-copy small{font-size:9px;color:var(--mail-muted)}
+.mail-attachment-open{font-size:16px;color:var(--mail-muted)}
+html[data-theme="dark"] .messages-app .mail-attach-btn,html[data-theme="dark"] .messages-app .mail-attachment-card{background:#151c2b;color:#e5e7eb;border-color:#344258}
+@media(max-width:520px){.mail-send-footer{align-items:flex-start;flex-direction:column}.mail-send-actions{width:100%;justify-content:flex-end}}
