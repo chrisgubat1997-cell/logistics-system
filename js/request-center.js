@@ -100,7 +100,9 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
    const page=document.createElement("div");page.id=id;page.className="page";
    page.innerHTML='<section class="request-detail-page rfp-page"><button type="button" class="request-back-button">← Back to Request Center</button><header class="rfp-header"><span class="request-eyebrow">REQUEST CENTER / FINANCE</span><h1>'+title+'</h1><p>'+description+'</p></header><form class="rfp-form" novalidate>'+fields+'<div class="rfp-submit-row"><p>Review your details and supporting documents before submission.</p><button type="submit" class="rfp-submit-button">Submit '+title+' <span>→</span></button></div><div class="rfp-form-message" role="status" aria-live="polite"></div></form></section>';
    page.querySelector(".request-back-button").addEventListener("click",()=>window.showPage&&window.showPage("requestCenterForms",null));
-   document.body.appendChild(page);
+   const pageHost=document.querySelector('.main .content');
+   if(!pageHost){console.error('Request Center page host .main .content was not found.');return;}
+   pageHost.appendChild(page);
    const form=page.querySelector("form"),message=form.querySelector(".rfp-form-message"),fileInput=form.querySelector('input[type="file"]');
    form.addEventListener("submit",async e=>{
     e.preventDefault();if(!form.reportValidity())return;
