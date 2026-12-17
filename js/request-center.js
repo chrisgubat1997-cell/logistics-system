@@ -84,7 +84,7 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
  "use strict";
  function ready(fn){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",fn);else fn();}
  ready(function(){
-  const grid=document.querySelector("#requestMyAccountView .request-type-grid");
+  const grid=document.querySelector("#requestCenterForms .request-type-grid");
   const api=window.LogisTechRequestCenterAPI&&window.LogisTechRequestCenterAPI.api;
   if(!grid||!api||grid.dataset.separateTypesReady==="1")return;
   grid.dataset.separateTypesReady="1";
@@ -99,7 +99,7 @@ window.LogisTechRequestCenterAPI={api:api,account:account,token:token,filePayloa
   function createPage(id,title,description,fields,action){
    const page=document.createElement("div");page.id=id;page.className="page";
    page.innerHTML='<section class="request-detail-page rfp-page"><button type="button" class="request-back-button">← Back to Request Center</button><header class="rfp-header"><span class="request-eyebrow">REQUEST CENTER / FINANCE</span><h1>'+title+'</h1><p>'+description+'</p></header><form class="rfp-form" novalidate>'+fields+'<div class="rfp-submit-row"><p>Review your details and supporting documents before submission.</p><button type="submit" class="rfp-submit-button">Submit '+title+' <span>→</span></button></div><div class="rfp-form-message" role="status" aria-live="polite"></div></form></section>';
-   page.querySelector(".request-back-button").addEventListener("click",()=>window.showPage&&window.showPage("requestCenter",null));
+   page.querySelector(".request-back-button").addEventListener("click",()=>window.showPage&&window.showPage("requestCenterForms",null));
    document.body.appendChild(page);
    const form=page.querySelector("form"),message=form.querySelector(".rfp-form-message"),fileInput=form.querySelector('input[type="file"]');
    form.addEventListener("submit",async e=>{
