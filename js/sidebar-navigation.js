@@ -38,7 +38,7 @@
             key: "request-center",
             label: "Request Center",
             icon: "requestCenter",
-            pages: ["requestCenter", "paymentRequest", "liquidation"]
+            pages: ["requestCenter", "requestCenterForms", "liquidation"]
         }
     ];
 
@@ -82,7 +82,7 @@
         invoice: "Invoice",
         payment: "Payment",
         requestCenter: "Overview",
-        paymentRequest: "Request for Payment",
+        requestCenterForms: "Request Center",
         liquidation: "Liquidation",
         revolvingFund: "Revolving Fund",
         autosweep: "Autosweep Monitoring",
