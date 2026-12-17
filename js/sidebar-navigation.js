@@ -261,12 +261,12 @@
             }
 
             if (definition.key === "request-center") {
-                ["requestCenter", "paymentRequest", "liquidation"].forEach(function (page) {
+                ["requestCenter", "requestCenterForms", "liquidation"].forEach(function (page) {
                     if (!byPage[page]) {
                         byPage[page] = createMenuButton(page, LABELS[page], page);
-                        byPage[page].dataset.requestPage = page;
                     }
-                    children.push(byPage[page]);
+                    byPage[page].dataset.requestPage = page;
+                    if (!children.includes(byPage[page])) children.push(byPage[page]);
                 });
             }
 
