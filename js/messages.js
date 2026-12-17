@@ -125,6 +125,15 @@
       document.querySelectorAll(".mail-nav").forEach(item => item.classList.toggle("active", item === button));
       renderThreads();
     }));
+    $("#mailChatPanel").addEventListener("click", e => {
+      const attach = e.target.closest("#mailAttachButton");
+      if (attach) { const picker = $("#mailAttachmentInput"); if (picker) picker.click(); return; }
+      const fileButton = e.target.closest("[data-attachment-message-id]");
+      if (fileButton) openAttachment(fileButton.dataset.attachmentMessageId, fileButton.dataset.fileName);
+    });
+    $("#mailChatPanel").addEventListener("change", e => {
+      if (e.target.id === "mailAttachmentInput") uploadAttachment(e.target.files && e.target.files[0]);
+    });
     $("#mailChatPanel").addEventListener("submit", async e => {
       if (e.target.id !== "mailSendForm") return;
       e.preventDefault();
@@ -302,14 +311,83 @@
         : mine && message.localStatus === "failed"
           ? '<div class="mail-message-status is-failed">Not sent · Please try again</div>'
           : '<time>' + escapeHTML(fullDate(message.sentAt)) + '</time>';
-      return '<div class="mail-message ' + (mine ? "mine" : "theirs") + '"' + (message.localId ? ' data-local-message-id="' + escapeHTML(message.localId) + '"' : '') + '><div class="mail-message-name">' + (mine ? "You" : escapeHTML(message.senderFullName || message.senderUsername || "User")) + '</div><div class="mail-bubble">' + escapeHTML(message.messageBody || "").replace(/\n/g, "<br>") + '</div><div class="mail-message-status-wrap">' + status + '</div></div>';
+      const isFile = String(message.messageType || "").toUpperCase() === "FILE";
+      const attachment = isFile ? '<button type="button" class="mail-attachment-card" data-attachment-message-id="' + escapeHTML(message.messageId) + '" data-file-name="' + escapeHTML(message.attachmentName || "Attachment") + '"><span class="mail-attachment-icon">📎</span><span class="mail-attachment-copy"><strong>' + escapeHTML(message.attachmentName || "Attachment") + '</strong><small>' + escapeHTML(formatFileSize(message.attachmentSize)) + ' · Click to open/download</small></span><span class="mail-attachment-open">↗</span></button>' : "";
+      return '<div class="mail-message ' + (mine ? "mine" : "theirs") + '"' + (message.localId ? ' data-local-message-id="' + escapeHTML(message.localId) + '"' : '') + '><div class="mail-message-name">' + (mine ? "You" : escapeHTML(message.senderFullName || message.senderUsername || "User")) + '</div>' + (message.messageBody ? '<div class="mail-bubble">' + escapeHTML(message.messageBody).replace(/\n/g, "<br>") + '</div>' : '') + attachment + '<div class="mail-message-status-wrap">' + status + '</div></div>';
     }).join("") : '<div class="mail-no-messages"><span>✉</span><strong>No messages yet</strong><small>Send the first message in this conversation.</small></div>';
     panel.innerHTML = '<div class="mail-chat-head"><span class="mail-avatar large">' + escapeHTML(initials(title)) + '</span><div class="mail-chat-title"><h2>' + escapeHTML(title) + '</h2><p>' + escapeHTML(subtitle || (type === "SO" ? "Shared Sales Order conversation" : "Private conversation")) + '</p></div><span class="mail-chat-type ' + (type === "PRIVATE" ? "private" : "so") + '">' + (type === "PRIVATE" ? "PRIVATE" : "SO THREAD") + '</span></div>' +
       (type === "SO" ? '<div class="mail-so-context"><strong>' + escapeHTML(thread.subject || title) + '</strong><span>' + escapeHTML([thread.clientName, thread.project].filter(Boolean).join(" · ")) + '</span></div>' : '') +
       '<div class="mail-message-history" id="mailMessageHistory">' + messagesHTML + '</div>' +
-      '<form class="mail-send-form" id="mailSendForm"><textarea id="mailMessageInput" maxlength="5000" rows="2" placeholder="Write a message… (Enter to send, Shift + Enter for new line)" required></textarea><div class="mail-send-footer"><small>Messages are stored in the LOGIS-TECH database.</small><button class="mail-primary" type="submit" ' + (state.sending ? "disabled" : "") + '><span>➤</span> Send</button></div></form>';
+      '<form class="mail-send-form" id="mailSendForm"><textarea id="mailMessageInput" maxlength="5000" rows="2" placeholder="Write a message… (Enter to send, Shift + Enter for new line)"></textarea><div class="mail-send-footer"><small>PDF, Office, CSV, TXT and images · Max 5 MB</small><div class="mail-send-actions"><input id="mailAttachmentInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.csv,.txt,.jpg,.jpeg,.png,.gif,.webp" hidden><button class="mail-attach-btn" id="mailAttachButton" type="button" title="Attach file" ' + (state.sending ? "disabled" : "") + '>📎 Attach</button><button class="mail-primary" type="submit" ' + (state.sending ? "disabled" : "") + '><span>➤</span> Send</button></div></div></form>';
     const history = $("#mailMessageHistory");
     history.scrollTop = history.scrollHeight;
+  }
+
+  function formatFileSize(bytes) {
+    const n = Number(bytes || 0);
+    if (!n) return "File";
+    return n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  async function uploadAttachment(file) {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { showToast("Maximum file size is 5 MB.", true); return; }
+    const threadId = state.selectedThreadId;
+    if (!threadId) { showToast("Select a conversation first.", true); return; }
+    const button = $("#mailAttachButton");
+    if (button) { button.disabled = true; button.textContent = "Uploading…"; }
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Unable to read the selected file."));
+        reader.readAsDataURL(file);
+      });
+      const result = await api("uploadMessagingAttachment", {
+        threadId, fileName: file.name, mimeType: file.type || "application/octet-stream",
+        fileBase64: dataUrl.split(",")[1] || "",
+        messageBody: ($("#mailMessageInput") && $("#mailMessageInput").value || "").trim()
+      });
+      if ($("#mailMessageInput")) $("#mailMessageInput").value = "";
+      await loadMessages(threadId, false);
+      const thread = state.threads.find(item => item.threadId === threadId);
+      if (thread) { thread.lastMessagePreview = "[File] " + file.name; thread.lastMessageAt = result.sentAt || new Date().toISOString(); }
+      renderThreads();
+      showToast("File uploaded and sent.");
+    } catch (error) { showToast(error.message, true); }
+    finally {
+      const picker = $("#mailAttachmentInput");
+      if (picker) picker.value = "";
+      const current = $("#mailAttachButton");
+      if (current) { current.disabled = false; current.textContent = "📎 Attach"; }
+    }
+  }
+
+  async function openAttachment(messageId, fileName) {
+    const threadId = state.selectedThreadId;
+    if (!threadId || !messageId) return;
+    const popup = window.open("about:blank", "_blank");
+    try {
+      showToast("Loading attachment…");
+      const result = await api("getMessagingAttachment", { threadId, messageId });
+      const binary = atob(result.fileBase64 || "");
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: result.mimeType || "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const previewable = /^(application\/pdf|image\/(jpeg|png|gif|webp))$/i.test(result.mimeType || "");
+      if (previewable && popup) popup.location.href = url;
+      else {
+        if (popup) popup.close();
+        const link = document.createElement("a");
+        link.href = url; link.download = result.fileName || fileName || "attachment";
+        document.body.appendChild(link); link.click(); link.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      if (popup) popup.close();
+      showToast(error.message, true);
+    }
   }
 
   async function sendMessage() {
