@@ -1898,7 +1898,8 @@ body.sidebar-collapsed .sales-submenu .sidebar-item-icon{font-size:17px!importan
 }
 .sidebar .menu .sales-submenu .sales-submenu-btn,
 .sidebar .menu .sales-submenu .sidebar-item-label {
-    font-size: 10px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
 }
 
 
