@@ -480,6 +480,12 @@ case "createPayment":
     case "sendMessagingMessage":
       return sendMessagingMessage(payload);
 
+    case "uploadMessagingAttachment":
+      return uploadMessagingAttachment(payload);
+
+    case "getMessagingAttachment":
+      return getMessagingAttachment(payload);
+
     case "markMessagingThreadRead":
       return markMessagingThreadRead(payload);
 
