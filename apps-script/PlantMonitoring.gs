@@ -40,7 +40,19 @@ function plantIsPostedToProduction_(value) {
 
 function getPlantMonitoringData(payload) {
   try {
-    const user = requireProductionOrdersUser_(payload, ["ADMIN","PRODUCTION"]);
+    const user = requireProductionOrdersUser_(payload, ["ADMIN"].concat(PRODUCTION_TL_ROLE_NAMES_));
+    const tlAssignment = productionIsTLRole_(user.role) ? productionGetTLAssignment_(user.username) : null;
+    if (productionIsTLRole_(user.role) && (!tlAssignment || !tlAssignment.section)) throw new Error("Your Production TL account has no assigned section.");
+    const tlItemAccess = {};
+    if (tlAssignment) {
+      const routeSheet = productionRoutingSheet_(), routeValues = routeSheet.getDataRange().getValues(), routeHeaders = productionHeaderMap_(routeSheet);
+      for (let routeRow=1; routeRow<routeValues.length; routeRow++) {
+        const route=routeValues[routeRow];
+        if (String(route[routeHeaders.REQUIRED]).toUpperCase()==="TRUE" && String(route[routeHeaders.ASSIGNED_USERNAME]||"").trim().toLowerCase()===user.username.toLowerCase() && String(route[routeHeaders.SECTION]||"").trim().toUpperCase()===tlAssignment.section) {
+          tlItemAccess[String(route[routeHeaders.SO_ITEM_ID]||"").trim()] = true;
+        }
+      }
+    }
     const soSheet = getSheet(CONFIG.SHEETS.SALES_ORDERS);
     const itemSheet = getSheet(CONFIG.SHEETS.SALES_ORDER_ITEMS);
     const soValues = soSheet.getDataRange().getValues();
@@ -93,7 +105,7 @@ function getPlantMonitoringData(payload) {
       const order=postedOrders[so];
       if(!order) continue;
       const id=itemIdIdx>=0?String(row[itemIdIdx]||"").trim():"";
-      if(!id) continue;
+      if(!id || (tlAssignment && !tlItemAccess[id])) continue;
       const ordered=Math.max(0,Number(row[qtyIdx]||0));
       const p=progressById[id]||{completedQty:0,ongoingQty:0,onHoldQty:0,remarks:"",updatedAt:"",updatedBy:"",completedDate:""};
       const completed=Math.min(ordered,Math.max(0,Number(p.completedQty)||0));
@@ -196,7 +208,7 @@ function appendPlantCompletionMovement_(item,payload,user,previousCompleted,newC
 }
 function getProductionAccuracyDashboard(payload){
   try{
-    authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION","SALES","LOGISTICS","FINANCE","PAYMENT"]);
+    authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION","TL WIRING","TL BUSBARRING","TL QC","TL FINAL ASSEMBLY","TL POWDER COATING","TL FABRICATION","TL MACHINES","SALES","LOGISTICS","FINANCE","PAYMENT"]);
     payload=payload||{};const tz=Session.getScriptTimeZone(),now=new Date();
     const year=Number(payload.year)||Number(Utilities.formatDate(now,tz,"yyyy")),month=Number(payload.month)||Number(Utilities.formatDate(now,tz,"M"));
     if(month<1||month>12||year<2000||year>2100)throw new Error("Invalid production report month.");
