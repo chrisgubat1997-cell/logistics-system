@@ -11,7 +11,7 @@
 
     const ROLE_ACCESS = {
         sales: ["ADMIN", "SALES"],
-        jo: ["ADMIN", "PRODUCTION"],
+        jo: ["ADMIN", "PRODUCTION", "PRODUCTION STAFF"],
         delivery: ["ADMIN", "LOGISTICS"],
         invoice: ["ADMIN", "FINANCE", "PAYMENT"],
         payment: ["ADMIN", "PAYMENT"]
@@ -136,28 +136,29 @@
     }
 
     function applySidebarVisibility() {
-        // Navigation visibility is not an authorization boundary.
-        // Keep all department submenu items visible for every role.
-        document.querySelectorAll(".sidebar .menu .menu-btn").forEach(function (button) {
-            if (button.hasAttribute("data-role-menu-hidden")) {
+        const role=currentRole();
+        const allowedTL=["messages","plantMonitoring","settings","about","helpFeedback","productionTLPreview"];
+        document.querySelectorAll(".sidebar .menu .menu-btn").forEach(function(button){
+            if(role==="PRODUCTION TL"){
+                const visible=allowedTL.includes(button.dataset.navPage||"");
+                button.style.setProperty("display",visible?"flex":"none","important");
+                button.setAttribute("aria-hidden",String(!visible));
+            }else{
                 button.style.removeProperty("display");
-                button.removeAttribute("data-role-menu-hidden");
+                button.removeAttribute("aria-hidden");
             }
-            button.removeAttribute("aria-hidden");
         });
-
-        // JO Register remains visible to all roles; action permissions are handled separately.
-        document.querySelectorAll("[data-jo-register-menu]").forEach(function (button) {
-            button.style.removeProperty("display");
-            button.removeAttribute("aria-hidden");
+        document.querySelectorAll(".sidebar .menu .nav-group").forEach(function(group){
+            if(role==="PRODUCTION TL"){
+                const visible=Array.from(group.querySelectorAll(".nav-group-item")).some(function(button){return allowedTL.includes(button.dataset.navPage||"");});
+                group.style.display=visible?"":"none";
+            }else group.style.removeProperty("display");
         });
-
-        // Shared communication remains visible to every authenticated account.
-        document.querySelectorAll("[data-messages-menu]").forEach(function (button) {
-            button.style.setProperty("display", "flex", "important");
-            button.style.setProperty("visibility", "visible", "important");
-            button.style.setProperty("opacity", "1", "important");
-            button.disabled = false;
+        document.querySelectorAll("[data-messages-menu]").forEach(function(button){
+            button.style.setProperty("display","flex","important");
+            button.style.setProperty("visibility","visible","important");
+            button.style.setProperty("opacity","1","important");
+            button.disabled=false;
             button.removeAttribute("aria-hidden");
         });
     }
@@ -166,6 +167,14 @@
         if (!role) return;
 
         applySidebarVisibility();
+        if(role==="PRODUCTION TL"){
+            const active=document.querySelector(".page.active");
+            const allowedPages=["messages","plantMonitoring","settings","about","helpFeedback","productionTLPreview"];
+            if(!active||!allowedPages.includes(active.id)){
+                const workspaceButton=document.querySelector('.sidebar [data-nav-page="productionTLPreview"]');
+                if(typeof window.showPage==="function")window.showPage("productionTLPreview",workspaceButton||null);
+            }
+        }
         ROOTS.forEach(function (entry) {
             document.querySelectorAll(entry.selector).forEach(function (root) {
                 applyToRoot(root, entry.section, role);
