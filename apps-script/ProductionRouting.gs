@@ -103,7 +103,7 @@ function productionSaveTLSection(payload) {
     const uv=users.getDataRange().getValues(),uh=uv[0].map(v=>String(v||"").trim().toUpperCase());
     const ui= n=>uh.indexOf(n),userRow=uv.slice(1).find(r=>String(r[ui("USERNAME")]||"").trim().toLowerCase()===username.toLowerCase());
     if(!userRow)throw new Error("Username was not found in USERS.");
-    if(String(userRow[ui("ROLE")]||"").trim().toUpperCase()!=="PRODUCTION")throw new Error("The selected account must have the PRODUCTION role.");
+    if(!["PRODUCTION TL","PRODUCTION"].includes(String(userRow[ui("ROLE")]||"").trim().toUpperCase()))throw new Error("The selected account must have the PRODUCTION TL role.");
     if(String(userRow[ui("STATUS")]||"ACTIVE").trim().toUpperCase()!=="ACTIVE")throw new Error("The selected account is not active.");
     const userId=String(userRow[ui("USER_ID")]||""),fullName=String(userRow[ui("FULL_NAME")]||"");
     const sh=productionTLMapSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh);
@@ -189,7 +189,7 @@ function getProductionRoutingAdminData(payload) {
 /* TL view: only rows explicitly assigned to the logged-in username and mapped section. */
 function getProductionTLPortalData(payload) {
   try{
-    const user=requireProductionOrdersUser_(payload,["PRODUCTION"]);
+    const user=requireProductionOrdersUser_(payload,["PRODUCTION TL","PRODUCTION"]);
     const tl=productionGetTLAssignment_(user.username);
     if(!tl||!tl.section)throw new Error("Your Production account has no assigned section. Please contact the Admin.");
     const sh=productionRoutingSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh),items=[];
@@ -208,7 +208,7 @@ function productionUpdateTLItem(payload) {
   const lock=LockService.getScriptLock();
   try{
     lock.waitLock(30000);
-    const user=requireProductionOrdersUser_(payload,["PRODUCTION"]);
+    const user=requireProductionOrdersUser_(payload,["PRODUCTION TL","PRODUCTION"]);
     const tl=productionGetTLAssignment_(user.username);
     if(!tl||!tl.section)throw new Error("Your Production account has no assigned section.");
     const routeId=String(payload.routeId||"").trim();
