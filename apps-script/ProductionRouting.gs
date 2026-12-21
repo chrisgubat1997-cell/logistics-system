@@ -285,7 +285,7 @@ function productionUpdateTLItem(payload) {
     if(!routeId||["NOT STARTED","ONGOING","ON HOLD","COMPLETED"].indexOf(status)<0)throw new Error("Select a valid production status.");
     const sh=productionRoutingSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh);
     let rowNo=-1;
-    for(let r=1;r<v.length;r++)if(String(v[r][h.ROUTE_ID]||"").trim()===routeId){rowNo=r+1;const row=v[r];if(String(row[h.REQUIRED]).toUpperCase()!=="TRUE"||String(row[h.ASSIGNED_USERNAME]||"").trim().toLowerCase()!==user.username.toLowerCase()||String(row[h.SECTION]||"").trim().toUpperCase()!==tl.section)throw new Error("Access denied. This item is not assigned to your section account.");break;}
+    for(let r=1;r<v.length;r++)if(String(v[r][h.ROUTE_ID]||"").trim()===routeId){rowNo=r+1;const row=v[r];if(String(row[h.REQUIRED]).toUpperCase()!=="TRUE"||String(row[h.SECTION]||"").trim().toUpperCase()!==tl.section)throw new Error("Access denied. This item is not part of your section.");break;}
     if(rowNo<0)throw new Error("Assigned production task was not found.");
     const date=String(payload.completedDate||"").trim(),remarks=String(payload.remarks||"").trim();
     if(status==="COMPLETED"&&!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Select the completed date before saving.");
@@ -316,7 +316,7 @@ function productionEnsureAutomaticRoutes_() {
   const idCol=ii("SO_ITEM_ID")>=0?ii("SO_ITEM_ID"):ii("ITEM_ID"),shRoute=productionRoutingSheet_(),rv=shRoute.getDataRange().getValues(),rh=productionHeaderMap_(shRoute),seen={};
   for(let r=1;r<rv.length;r++)seen[String(rv[r][rh.SO_ITEM_ID]||"").trim()+"|"+String(rv[r][rh.SECTION]||"").trim().toUpperCase()]=true;
   const add=[],now=new Date();
-  for(let r=1;r<it.length;r++){const row=it[r],number=String(row[ii("SO_NUMBER")]||"").trim(),id=String(row[idCol]||"").trim();if(!posted[number]||!id)continue;
+  for(let r=1;r<it.length;r++){const row=it[r],number=String(row[ii("SO_NUMBER")]||"").trim(),id=String(row[idCol]||"").trim();if(!Object.prototype.hasOwnProperty.call(posted,number)||!id)continue;
     PRODUCTION_SECTIONS_.forEach(section=>{const key=id+"|"+section;if(seen[key])return;const obj={ROUTE_ID:Utilities.getUuid(),SO_ITEM_ID:id,SO_NUMBER:number,JO_NUMBER:posted[number],ITEM_NUMBER:ii("ITEM_NUMBER")>=0?String(row[ii("ITEM_NUMBER")]||""):"",ITEM_NAME:ii("ITEM_NAME")>=0?String(row[ii("ITEM_NAME")]||""):"",SECTION:section,REQUIRED:true,ASSIGNED_USERNAME:"",STATUS:"NOT STARTED",STARTED_DATE:"",COMPLETED_DATE:"",REMARKS:"",UPDATED_AT:now,UPDATED_BY:"SYSTEM_AUTO_ROUTE",CREATED_AT:now,CREATED_BY:"SYSTEM_AUTO_ROUTE",USES_WAREHOUSE_STOCK_BOX:false};add.push(PRODUCTION_ROUTE_HEADERS_.map(k=>obj[k]===undefined?"":obj[k]));seen[key]=true;});
   }
   if(add.length)shRoute.getRange(shRoute.getLastRow()+1,1,add.length,PRODUCTION_ROUTE_HEADERS_.length).setValues(add);
