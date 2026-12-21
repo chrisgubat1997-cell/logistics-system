@@ -123,16 +123,12 @@ function setupRequestCenterDatabase() {
   const environment = typeof getDatabaseEnvironment_ === "function"
     ? String(getDatabaseEnvironment_()).toUpperCase()
     : "LIVE";
+  // GEMCOR / GREENMETAL only for the current setup.
+  // GREENLIGHT is intentionally excluded until its database is ready.
   const databases = [];
-  ["GREENMETAL", "GREENLIGHT"].forEach(function(company) {
-    try {
-      const id = getOperationalDatabaseId_(company);
-      if (id) databases.push({ company: company, id: id });
-    } catch (error) {
-      // GREENLIGHT is intentionally unavailable in the current DEMO setup.
-      if (!(environment === "DEMO" && company === "GREENLIGHT")) throw error;
-    }
-  });
+  const company = "GREENMETAL";
+  const id = getOperationalDatabaseId_(company);
+  if (id) databases.push({ company: company, id: id });
   if (!databases.length) throw new Error("No Request Center database is configured for " + environment + ".");
 
   const results = [];
