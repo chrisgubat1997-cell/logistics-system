@@ -14,6 +14,33 @@ const PRODUCTION_SECTIONS_ = [
   "QUALITY CONTROL",
   "LOGISTICS"
 ];
+const PRODUCTION_TL_ROLE_SECTION_ = {
+  "TL WIRING":"WIRING",
+  "TL BUSBARRING":"BUSBARRING",
+  "TL QC":"QUALITY CONTROL",
+  "TL FINAL ASSEMBLY":"FINAL ASSEMBLY",
+  "TL POWDER COATING":"POWDER COATING",
+  "TL FABRICATION":"FABRICATION",
+  "TL MACHINES":"MACHINERIES"
+};
+const PRODUCTION_TL_ROLE_NAMES_ = ["PRODUCTION TL","PRODUCTION","TL WIRING","TL BUSBARRING","TL QC","TL FINAL ASSEMBLY","TL POWDER COATING","TL FABRICATION","TL MACHINES"];
+function productionSectionForTLRole_(role) {
+  return PRODUCTION_TL_ROLE_SECTION_[String(role||"").trim().toUpperCase()] || "";
+}
+function productionIsTLRole_(role) {
+  return PRODUCTION_TL_ROLE_NAMES_.indexOf(String(role||"").trim().toUpperCase()) >= 0;
+}
+function productionAutoAssignTLRole_(userId, username, fullName, role, createdBy) {
+  const section=productionSectionForTLRole_(role);
+  if(!section)return null;
+  const sh=productionTLMapSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh);
+  let rowNo=-1;
+  for(let r=1;r<v.length;r++)if(String(v[r][h.USERNAME]||"").trim().toLowerCase()===String(username).trim().toLowerCase()){rowNo=r+1;break;}
+  const now=new Date(),data={USER_ID:userId,USERNAME:username,FULL_NAME:fullName,SECTION:section,ACTIVE:true,UPDATED_AT:now,UPDATED_BY:createdBy||"ADMIN"};
+  if(rowNo<0){rowNo=sh.getLastRow()+1;data.CREATED_AT=now;data.CREATED_BY=createdBy||"ADMIN";}
+  Object.keys(data).forEach(k=>sh.getRange(rowNo,h[k]+1).setValue(data[k]));
+  return {username:username,section:section};
+}
 const PRODUCTION_ROUTE_HEADERS_ = [
   "ROUTE_ID","SO_ITEM_ID","SO_NUMBER","JO_NUMBER","ITEM_NUMBER","ITEM_NAME",
   "SECTION","REQUIRED","ASSIGNED_USERNAME","STATUS","STARTED_DATE",
@@ -103,7 +130,10 @@ function productionSaveTLSection(payload) {
     const uv=users.getDataRange().getValues(),uh=uv[0].map(v=>String(v||"").trim().toUpperCase());
     const ui= n=>uh.indexOf(n),userRow=uv.slice(1).find(r=>String(r[ui("USERNAME")]||"").trim().toLowerCase()===username.toLowerCase());
     if(!userRow)throw new Error("Username was not found in USERS.");
-    if(!["PRODUCTION TL","PRODUCTION"].includes(String(userRow[ui("ROLE")]||"").trim().toUpperCase()))throw new Error("The selected account must have the PRODUCTION TL role.");
+    const accountRole=String(userRow[ui("ROLE")]||"").trim().toUpperCase();
+    if(!productionIsTLRole_(accountRole))throw new Error("The selected account must have a Production TL role.");
+    const roleSection=productionSectionForTLRole_(accountRole);
+    if(roleSection&&roleSection!==section)throw new Error("This account type is restricted to the "+roleSection+" section.");
     if(String(userRow[ui("STATUS")]||"ACTIVE").trim().toUpperCase()!=="ACTIVE")throw new Error("The selected account is not active.");
     const userId=String(userRow[ui("USER_ID")]||""),fullName=String(userRow[ui("FULL_NAME")]||"");
     const sh=productionTLMapSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh);
@@ -191,7 +221,7 @@ function getProductionRoutingAdminData(payload) {
  */
 function getProductionTLPortalData(payload) {
   try {
-    const user=requireProductionOrdersUser_(payload,["PRODUCTION TL","PRODUCTION"]);
+    const user=requireProductionOrdersUser_(payload,PRODUCTION_TL_ROLE_NAMES_);
     const tl=productionGetTLAssignment_(user.username);
     if(!tl||!tl.section)throw new Error("Your Production TL account has no assigned section. Please contact the Admin.");
     const routeSh=productionRoutingSheet_(),rv=routeSh.getDataRange().getValues(),rh=productionHeaderMap_(routeSh);
