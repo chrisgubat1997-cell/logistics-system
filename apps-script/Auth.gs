@@ -178,7 +178,14 @@ function createAccount(payload) {
     "PAYMENT",
     "PRODUCTION",
     "PRODUCTION STAFF",
-    "PRODUCTION TL"
+    "PRODUCTION TL",
+    "TL WIRING",
+    "TL BUSBARRING",
+    "TL QC",
+    "TL FINAL ASSEMBLY",
+    "TL POWDER COATING",
+    "TL FABRICATION",
+    "TL MACHINES"
 
   ];
 
@@ -448,6 +455,10 @@ function createAccount(payload) {
     defaultCompany
 
   ]);
+
+  if (typeof productionAutoAssignTLRole_ === "function" && productionSectionForTLRole_(accountType)) {
+    productionAutoAssignTLRole_(userId, username, fullName, accountType, creator.username);
+  }
 
 
   /* =======================================================
