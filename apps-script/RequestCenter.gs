@@ -49,11 +49,32 @@ function rcAvailableCompanies_(actor) {
 }
 
 function rcRows_(sheet) {
+  if (!sheet) throw new Error("Request Center database sheet is missing. Run setupRequestCenterDatabase() in Apps Script, then reload.");
   const values = sheet.getDataRange().getValues();
   if (values.length < 2) return [];
   const headers = values[0].map(v => String(v || "").trim());
+  if (!headers.some(Boolean)) throw new Error("Request Center database sheet has no headers. Run setupRequestCenterDatabase() and check the sheet header row.");
   return values.slice(1).filter(row => row.some(v => v !== "" && v !== null))
     .map(row => rowToObject(headers, row));
+}
+
+// Read a Request Center sheet by its configured name. If the tab is missing,
+// create it with the canonical headers; existing tabs and records are untouched.
+function rcRowsByName_(spreadsheet, sheetName) {
+  let sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet) {
+    const schema = typeof REQUEST_CENTER_HEADERS_ !== "undefined"
+      ? REQUEST_CENTER_HEADERS_[sheetName]
+      : null;
+    if (!schema || !schema.length) {
+      throw new Error("Missing Request Center sheet '" + sheetName + "' and no header schema is configured. Run setupRequestCenterDatabase() and verify RequestCenterDatabase.gs.");
+    }
+    sheet = spreadsheet.insertSheet(sheetName);
+    sheet.getRange(1, 1, 1, schema.length).setValues([schema]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, schema.length).setFontWeight("bold");
+  }
+  return rcRows_(sheet);
 }
 
 function rcAppend_(ss, sheetName, record) {
@@ -216,16 +237,16 @@ function requestCenterGetMyRequests(payload) {
   const companies = rcAvailableCompanies_(actor);
   let records = [];
   companies.forEach(company => {
-    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER))
+    rcRowsByName_(rcDb_(company), CONFIG.SHEETS.REQUESTS_MASTER)
       .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
       .forEach(r => records.push(r));
-    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER))
+    rcRowsByName_(rcDb_(company), CONFIG.SHEETS.LIQUIDATION_MASTER)
       .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
       .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.LIQUIDATION_NO, REQUEST_DATE: r.LIQUIDATION_DATE, REQUEST_TYPE: "LIQUIDATION", AMOUNT: r.TOTAL_EXPENSES })));
-    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REIMBURSEMENTS_MASTER))
+    rcRowsByName_(rcDb_(company), CONFIG.SHEETS.REIMBURSEMENTS_MASTER)
       .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
       .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.REIMBURSEMENT_NO, REQUEST_TYPE: "REIMBURSEMENT" })));
-    rcRows_(rcDb_(company).getSheetByName(CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER))
+    rcRowsByName_(rcDb_(company), CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER)
       .filter(r => String(r.REQUESTOR_USER_ID) === actor.userId)
       .forEach(r => records.push(Object.assign({}, r, { REQUEST_NO: r.PAYMENT_REQUEST_NO, REQUEST_TYPE: "REQUEST FOR PAYMENT" })));
   });
@@ -239,8 +260,8 @@ function requestCenterGetCashAdvances(payload) {
   let advances = [];
   companies.forEach(company => {
     const ss = rcDb_(company);
-    const requests = rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER));
-    const liquidations = rcRows_(ss.getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER));
+    const requests = rcRowsByName_(ss, CONFIG.SHEETS.REQUESTS_MASTER);
+    const liquidations = rcRowsByName_(ss, CONFIG.SHEETS.LIQUIDATION_MASTER);
     const liquidatedByRequest = Object.create(null);
     liquidations.forEach(l => {
       if (["REJECTED","CANCELLED"].includes(String(l.STATUS || "").toUpperCase())) return;
@@ -269,14 +290,14 @@ function requestCenterSubmitLiquidation(payload) {
   const company = rcCompany_(payload.company, actor);
   const ss = rcDb_(company);
   const requestId = String(payload.requestId || "").trim();
-  const request = rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER))
+  const request = rcRowsByName_(ss, CONFIG.SHEETS.REQUESTS_MASTER)
     .find(r => String(r.REQUEST_ID) === requestId);
   if (!request || String(request.REQUESTOR_USER_ID) !== actor.userId ||
       String(request.REQUEST_TYPE || "").toUpperCase() !== "CASH ADVANCE (CA)" ||
       !request.RELEASED_DATE || !(Number(request.APPROVED_AMOUNT) > 0)) {
     throw new Error("This cash advance is not available for liquidation under your account.");
   }
-  const prior = rcRows_(ss.getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER))
+  const prior = rcRowsByName_(ss, CONFIG.SHEETS.LIQUIDATION_MASTER)
     .filter(r => String(r.REQUEST_ID) === requestId && !["REJECTED","CANCELLED"].includes(String(r.STATUS).toUpperCase()))
     .reduce((sum,r) => sum + Number(r.TOTAL_EXPENSES || 0), 0);
   const remaining = Math.max(0, Number(request.APPROVED_AMOUNT) - prior);
@@ -331,8 +352,8 @@ function requestCenterGetAccountingRequests(payload) {
   let records = [];
   companies.forEach(company => {
     const ss = rcDb_(company);
-    const requests = rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUESTS_MASTER));
-    const liquidations = rcRows_(ss.getSheetByName(CONFIG.SHEETS.LIQUIDATION_MASTER));
+    const requests = rcRowsByName_(ss, CONFIG.SHEETS.REQUESTS_MASTER);
+    const liquidations = rcRowsByName_(ss, CONFIG.SHEETS.LIQUIDATION_MASTER);
     const liquidatedByRequest = Object.create(null);
     liquidations.forEach(l => {
       if (["REJECTED","CANCELLED"].includes(String(l.STATUS || "").toUpperCase())) return;
@@ -355,7 +376,7 @@ function requestCenterGetAccountingRequests(payload) {
         type:r.REQUEST_TYPE, status:r.STATUS, requestId:r.REQUEST_ID, recordType:"REQUEST"
       });
     });
-    rcRows_(ss.getSheetByName(CONFIG.SHEETS.REIMBURSEMENTS_MASTER)).forEach(r => records.push({
+    rcRowsByName_(ss, CONFIG.SHEETS.REIMBURSEMENTS_MASTER).forEach(r => records.push({
       requestNo:r.REIMBURSEMENT_NO, date:r.REQUEST_DATE, requestor:r.REQUESTOR_NAME,
       amount:r.AMOUNT, approvedAmount:r.APPROVED_AMOUNT, liquidatedAmount:0, remainingBalance:0,
       settlementStatus:"", details:r.DETAILS_PURPOSE, salesOrder:r.SO_NUMBER, projectClass:r.PROJECT_CLASS,
@@ -363,7 +384,7 @@ function requestCenterGetAccountingRequests(payload) {
       requestId:r.REIMBURSEMENT_ID, recordType:"REIMBURSEMENT", paymentDate:r.PAYMENT_DATE,
       paymentReference:r.DEPOSIT_REFERENCE, payee:r.PAYEE_CLAIMANT, expenseCategory:r.EXPENSE_CATEGORY
     }));
-    rcRows_(ss.getSheetByName(CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER)).forEach(r => records.push({
+    rcRowsByName_(ss, CONFIG.SHEETS.REQUEST_FOR_PAYMENT_MASTER).forEach(r => records.push({
       requestNo:r.PAYMENT_REQUEST_NO, date:r.REQUEST_DATE, requestor:r.REQUESTOR_NAME,
       amount:r.AMOUNT, approvedAmount:r.APPROVED_AMOUNT, liquidatedAmount:0, remainingBalance:0,
       settlementStatus:"", details:r.DETAILS_PURPOSE, salesOrder:r.SO_NUMBER, projectClass:r.PROJECT_CLASS,
@@ -404,7 +425,10 @@ function requestCenterUpdateStatus(payload) {
   const sheetName = recordConfig.sheet;
   const numberHeader = recordConfig.number;
   const sh = ss.getSheetByName(sheetName);
-  const values = sh.getDataRange().getValues(), headers = values[0].map(String);
+  if (!sh) throw new Error("Missing database sheet: " + sheetName + ". Run setupRequestCenterDatabase() before updating records.");
+  const values = sh.getDataRange().getValues();
+  if (!values.length || !values[0].length) throw new Error("Database sheet has no header row: " + sheetName);
+  const headers = values[0].map(String);
   const numberCol = headers.indexOf(numberHeader);
   const rowIndex = values.findIndex((r,i) => i > 0 && String(r[numberCol]) === requestNo);
   if (rowIndex < 1) throw new Error("Record not found.");
