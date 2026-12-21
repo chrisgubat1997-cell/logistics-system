@@ -149,7 +149,7 @@
                 button.removeAttribute("aria-hidden");
             }
         });
-        if(role==="PRODUCTION TL"){
+        if(isProductionTLRole(role)){
             const plantLabel=document.querySelector(".sidebar [data-nav-page=\"plantMonitoring\"] .sidebar-item-label");
             const aboutLabel=document.querySelector(".sidebar [data-nav-page=\"about\"] .sidebar-item-label");
             if(plantLabel)plantLabel.textContent="Plant Dashboard";
@@ -167,7 +167,7 @@
             const companySwitch=document.getElementById("companySwitchButton");if(companySwitch)companySwitch.style.removeProperty("display");
         }
         document.querySelectorAll(".sidebar .menu .nav-group").forEach(function(group){
-            if(role==="PRODUCTION TL"){
+            if(isProductionTLRole(role)){
                 const visible=Array.from(group.querySelectorAll(".nav-group-item")).some(function(button){return allowedTL.includes(button.dataset.navPage||"");});
                 group.style.display=visible?"":"none";
             }else group.style.removeProperty("display");
@@ -185,7 +185,7 @@
         if (!role) return;
 
         applySidebarVisibility();
-        if(role==="PRODUCTION TL"){
+        if(isProductionTLRole(role)){
             const active=document.querySelector(".page.active");
             const allowedPages=["messages","plantMonitoring","settings","about","helpFeedback","productionTLPreview"];
             if(!active||!allowedPages.includes(active.id)){
