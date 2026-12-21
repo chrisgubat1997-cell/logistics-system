@@ -74,6 +74,7 @@ function getProductionDepartmentMonitoringData(payload) {
     const transfers=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),tv=transfers.getDataRange().getValues(),th=productionHistoryMap_(transfers),transferRows=[];
     for(let r=1;r<tv.length;r++){const z=tv[r];transferRows.push({transferId:String(z[th.TRANSFER_ID]||""),routeId:String(z[th.ROUTE_ID]||""),soItemId:String(z[th.SO_ITEM_ID]||""),fromSection:String(z[th.FROM_SECTION]||""),toSection:String(z[th.TO_SECTION]||""),qty:Number(z[th.QTY_TRANSFERRED]||0),date:productionDate_(z[th.TRANSFER_DATE]),remarks:String(z[th.REMARKS]||""),recordedBy:String(z[th.RECORDED_BY]||""),receivedBy:String(z[th.RECEIVED_BY]||""),receivedDate:productionDate_(z[th.RECEIVED_DATE])});}
     out.forEach(item=>{const required=item.routes.filter(rt=>rt.required);item.qtyDone=required.length?Math.min(item.orderedQty,...required.map(rt=>rt.qtyDone)):0;});
+    if(["PRODUCTION TL","PRODUCTION"].includes(user.role)){const visibleRouteIds={};out.forEach(item=>item.routes.forEach(route=>{visibleRouteIds[route.routeId]=true;}));for(let i=transferRows.length-1;i>=0;i--)if(!visibleRouteIds[transferRows[i].routeId])transferRows.splice(i,1);}
     return {success:true,items:out,sections:PRODUCTION_SECTIONS_,transfers:transferRows,authorizedUser:user.username,role:user.role};
   } catch(e) {return {success:false,message:e.message||String(e),items:[],transfers:[]};}
 }
