@@ -34,8 +34,8 @@ function productionHistoryRoute_(routeId) {
   }
   throw new Error("Production route was not found.");
 }
-function productionHistoryRequireRouteAccess_(user, route) {
-  if (!route.required) throw new Error("This section is marked Not Required.");
+function productionHistoryRequireRouteAccess_(user, route, allowNotRequired) {
+  if (!route.required && !allowNotRequired) throw new Error("This section is marked Not Required.");
   if (user.role==="ADMIN") return;
   if (!productionIsTLRole_(user.role)) throw new Error("Your account is view-only for production monitoring.");
   const tl=productionGetTLAssignment_(user.username);
@@ -146,7 +146,7 @@ function getProductionItemHistory(payload) {
   try {
     const user=authorizeRole_(payload,PRODUCTION_MONITOR_READ_ROLES_),routeId=String(payload.routeId||"").trim();
     const route=productionHistoryRoute_(routeId);
-    if(productionIsTLRole_(user.role))productionHistoryRequireRouteAccess_(user,route);
+    if(productionIsTLRole_(user.role))productionHistoryRequireRouteAccess_(user,route,true);
     const cs=productionHistorySheet_("PRODUCTION_COMPLETION_HISTORY",PRODUCTION_COMPLETION_HISTORY_HEADERS_),cv=cs.getDataRange().getValues(),ch=productionHistoryMap_(cs),completions=[];
     for(let r=1;r<cv.length;r++)if(String(cv[r][ch.ROUTE_ID]||"")===routeId){const x=cv[r];completions.push({completionId:String(x[ch.COMPLETION_ID]||""),qty:Number(x[ch.QTY_DONE]||0),date:productionDate_(x[ch.COMPLETION_DATE]),remarks:String(x[ch.REMARKS]||""),recordedBy:String(x[ch.RECORDED_BY]||"")});}
     const ts=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),tv=ts.getDataRange().getValues(),th=productionHistoryMap_(ts),transfers=[];
