@@ -1,0 +1,43 @@
+<section class="tl-preview" id="tlPreviewRoot">
+  <header class="tl-preview-header">
+    <div class="tl-preview-heading">
+      <span class="tl-preview-eyebrow">PRODUCTION WORKSPACE / TEAM LEADER</span>
+      <h1>My Production Worklist</h1>
+      <p>Monitor assigned JO items, update section progress, and record completion details.</p>
+    </div>
+    <div class="tl-preview-header-actions">
+      <span class="tl-preview-demo-tag">PREVIEW MODE · SAMPLE DATA</span>
+      <button type="button" class="tl-preview-back" onclick="showPage('productionAdmin')">← Back to Production Setup</button>
+    </div>
+  </header>
+  <div class="tl-preview-profile">
+    <div class="tl-preview-avatar">TL</div>
+    <div><strong>Production Team Leader</strong><span>Sample TL Account · Assigned Section</span></div>
+    <label class="tl-preview-section-picker">Preview section
+      <select id="tlPreviewSection">
+        <option>ENGINEERING / PROGRAM</option><option>MACHINERIES</option><option>FABRICATION</option><option>BUSBARRING</option><option>POWDER COATING</option><option>FINAL ASSEMBLY</option><option>WIRING</option><option>QUALITY CONTROL</option><option>LOGISTICS</option>
+      </select>
+    </label>
+  </div>
+  <div class="tl-preview-stats">
+    <article><span>Assigned Items</span><strong id="tlPreviewAssigned">4</strong><small>Items routed to your section</small></article>
+    <article><span>Not Started</span><strong id="tlPreviewNotStarted">1</strong><small>Waiting to begin</small></article>
+    <article><span>Ongoing</span><strong id="tlPreviewOngoing">2</strong><small>Currently in progress</small></article>
+    <article><span>Completed</span><strong id="tlPreviewCompleted">1</strong><small>Finished by your section</small></article>
+  </div>
+  <div class="tl-preview-main">
+    <section class="tl-preview-list-panel">
+      <div class="tl-preview-panel-heading"><div><h2>Assigned JO Items</h2><p>Only items assigned to your section appear here.</p></div><span id="tlPreviewCount">4 ITEMS</span></div>
+      <div class="tl-preview-toolbar"><input id="tlPreviewSearch" type="search" placeholder="Search JO, SO or item…"><select id="tlPreviewStatusFilter"><option value="">All statuses</option><option>NOT STARTED</option><option>ONGOING</option><option>ON HOLD</option><option>COMPLETED</option></select></div>
+      <div id="tlPreviewCards" class="tl-preview-cards"></div>
+    </section>
+    <aside class="tl-preview-detail-panel" id="tlPreviewDetail">
+      <div class="tl-preview-detail-empty"><span>↖</span><strong>Select a JO item</strong><p>Choose an assigned item to review its details and section progress.</p></div>
+    </aside>
+  </div>
+  <div class="tl-preview-footnote"><strong>Preview only:</strong> Sample records are displayed to review the TL interface. No database records are loaded or changed in this preview.</div>
+</section>
+<style>
+.tl-preview{padding:8px 2px 28px;color:var(--text-primary,#172033)}.tl-preview-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}.tl-preview-eyebrow{font-size:10px;letter-spacing:1.3px;font-weight:800;color:#16865b}.tl-preview-header h1{font-size:26px;margin:6px 0}.tl-preview-header p,.tl-preview-panel-heading p{margin:0;color:var(--text-secondary,#64748b);font-size:12px;line-height:1.5}.tl-preview-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.tl-preview-demo-tag{border-radius:20px;padding:7px 10px;background:#fff5dc;color:#8a5a00;font-size:10px;font-weight:800;letter-spacing:.4px}.tl-preview-back{border:1px solid #dce4eb;background:#fff;color:#334155;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:700;cursor:pointer}.tl-preview-profile{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(110deg,#f0f8f4,#f7fafc);border:1px solid #dcebe2;border-radius:13px;margin-bottom:14px}.tl-preview-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#176b4b;color:white;font-weight:800}.tl-preview-profile strong,.tl-preview-profile span{display:block}.tl-preview-profile strong{font-size:13px}.tl-preview-profile span{font-size:11px;color:#64748b;margin-top:3px}.tl-preview-section-picker{margin-left:auto;display:grid;gap:4px;font-size:10px;color:#64748b;font-weight:700}.tl-preview-section-picker select,.tl-preview-toolbar input,.tl-preview-toolbar select,.tl-preview-detail select,.tl-preview-detail input,.tl-preview-detail textarea{border:1px solid #dbe2e9;border-radius:8px;background:#fff;color:#172033;padding:9px 10px;font-size:11px;min-height:36px}.tl-preview-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-bottom:14px}.tl-preview-stats article{background:#fff;border:1px solid #e5eaf0;border-radius:12px;padding:13px 14px;box-shadow:0 3px 12px rgba(15,23,42,.025)}.tl-preview-stats span,.tl-preview-stats small{display:block;color:#64748b;font-size:10px}.tl-preview-stats strong{display:block;font-size:23px;margin:5px 0;color:#172033}.tl-preview-main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:14px;align-items:start}.tl-preview-list-panel,.tl-preview-detail-panel{background:#fff;border:1px solid #e5eaf0;border-radius:13px;padding:15px;min-width:0}.tl-preview-panel-heading{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.tl-preview-panel-heading h2{font-size:15px;margin:0 0 4px}.tl-preview-panel-heading>span{font-size:10px;font-weight:800;color:#64748b;white-space:nowrap}.tl-preview-toolbar{display:grid;grid-template-columns:1fr 165px;gap:8px;margin:13px 0}.tl-preview-cards{display:grid;gap:8px}.tl-preview-card{width:100%;text-align:left;border:1px solid #e5eaf0;background:#fff;border-radius:10px;padding:12px;cursor:pointer;color:#172033}.tl-preview-card.selected{border-color:#16865b;box-shadow:0 0 0 2px rgba(22,134,91,.1);background:#fbfefc}.tl-preview-card-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.tl-preview-card strong{font-size:12px}.tl-preview-card p{font-size:11px;color:#64748b;margin:5px 0}.tl-preview-card small{font-size:10px;color:#64748b}.tl-preview-status{font-size:9px;font-weight:800;padding:5px 7px;border-radius:20px;background:#eef2f6;color:#475569;white-space:nowrap}.tl-preview-status.ongoing{background:#e8f1ff;color:#2457a7}.tl-preview-status.completed{background:#e7f7ed;color:#176b3b}.tl-preview-status.on-hold{background:#fff2df;color:#9a5b00}.tl-preview-detail h2{font-size:16px;margin:4px 0}.tl-preview-detail p{font-size:11px;color:#64748b;line-height:1.5}.tl-preview-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}.tl-preview-detail label{display:grid;gap:5px;font-size:10px;font-weight:700;color:#475569}.tl-preview-detail .wide{grid-column:1/-1}.tl-preview-detail textarea{min-height:78px;resize:vertical}.tl-preview-readonly-note{padding:10px;border-radius:8px;background:#fff7e6;color:#805500;font-size:10px;line-height:1.5;margin-top:12px}.tl-preview-detail-empty{text-align:center;padding:55px 16px}.tl-preview-detail-empty span{font-size:26px;color:#16865b}.tl-preview-detail-empty strong{display:block;margin:8px 0;font-size:13px}.tl-preview-detail-empty p{max-width:230px;margin:auto}.tl-preview-empty{padding:20px;text-align:center;color:#64748b;font-size:11px;background:#f8fafc;border-radius:9px}.tl-preview-footnote{margin-top:12px;color:#64748b;font-size:10px;line-height:1.5}.tl-preview-footnote strong{color:#8a5a00}
+@media(max-width:900px){.tl-preview-main{grid-template-columns:1fr}.tl-preview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.tl-preview-header{flex-direction:column}.tl-preview-profile{flex-wrap:wrap}.tl-preview-section-picker{margin-left:0;width:100%}.tl-preview-section-picker select{width:100%}.tl-preview-toolbar{grid-template-columns:1fr}.tl-preview-stats{gap:8px}.tl-preview-stats article{padding:11px}.tl-preview-stats strong{font-size:20px}}
+</style>
