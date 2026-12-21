@@ -40,7 +40,7 @@ function plantIsPostedToProduction_(value) {
 
 function getPlantMonitoringData(payload) {
   try {
-    const user = requireProductionOrdersUser_(payload, ["ADMIN"].concat(PRODUCTION_TL_ROLE_NAMES_));
+    const user = requireProductionOrdersUser_(payload, ["ADMIN","PRODUCTION STAFF"].concat(PRODUCTION_TL_ROLE_NAMES_));
     const tlAssignment = productionIsTLRole_(user.role) ? productionGetTLAssignment_(user.username) : null;
     if (productionIsTLRole_(user.role) && (!tlAssignment || !tlAssignment.section)) throw new Error("Your Production TL account has no assigned section.");
     const tlItemAccess = {};
