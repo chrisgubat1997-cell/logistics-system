@@ -3,7 +3,13 @@
    PRODUCTION QUEUE + IN-APP NOTIFICATIONS
    ========================================================= */
 
-const PRODUCTION_ORDER_NOTIFICATION_ROLES_ = [\n  "PRODUCTION STAFF", "PRODUCTION", "PRODUCTION TL", "TL WIRING",\n  "TL BUSBARRING", "TL QC", "TL FINAL ASSEMBLY", "TL POWDER COATING",\n  "TL FABRICATION", "TL MACHINES"\n];\n\nfunction requireProductionOrdersUser_(payload, allowedRoles) {
+const PRODUCTION_ORDER_NOTIFICATION_ROLES_ = [
+  "PRODUCTION STAFF", "PRODUCTION", "PRODUCTION TL", "TL WIRING",
+  "TL BUSBARRING", "TL QC", "TL FINAL ASSEMBLY", "TL POWDER COATING",
+  "TL FABRICATION", "TL MACHINES"
+];
+
+function requireProductionOrdersUser_(payload, allowedRoles) {
   // routeRequest() has already established the authenticated company context.
   // Reuse the central USERS row instead of reading a second USERS sheet here.
   const account = authorizeRole_(payload, allowedRoles || []);
