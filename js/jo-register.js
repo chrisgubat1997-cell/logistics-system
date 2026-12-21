@@ -77,7 +77,7 @@
       const result=await api("getJORegisterData",{});
       orders=Array.isArray(result.salesOrders)?result.salesOrders:[];
       render();
-      await loadStaffAssignments();
+
       notice(orders.length+" Sales Order"+(orders.length===1?"":"s")+" loaded, including assigned and unassigned JO records.","success");
     }catch(error){
       orders=[];render();notice("Unable to load JO Register: "+error.message,"error");
