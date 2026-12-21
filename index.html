@@ -1745,7 +1745,7 @@ async function loadProductionTLPreviewModule() {
     if (!container) return;
     if (!container.dataset.loaded) {
         try {
-            const response = await fetch('pages/production-tl-preview.html?v=20261221-tl-preview01', { cache: 'no-store' });
+            const response = await fetch('pages/production-tl-preview.html?v=20261221-tl-live01', { cache: 'no-store' });
             if (!response.ok) throw new Error('HTTP ' + response.status);
             container.innerHTML = await response.text();
             container.dataset.loaded = 'true';
@@ -1754,7 +1754,7 @@ async function loadProductionTLPreviewModule() {
             return;
         }
     }
-    await loadScriptOnce('js/production-tl-preview.js?v=20261221-tl-preview01', 'data-production-tl-preview-js');
+    await loadScriptOnce('js/production-tl-preview.js?v=20261221-tl-live01', 'data-production-tl-preview-js');
     if (typeof window.initializeProductionTLPreview === 'function') window.initializeProductionTLPreview();
 }
 
@@ -3640,7 +3640,7 @@ async function loadJORegisterModule() {
         }
     }
     try {
-        await loadScriptOnce('js/jo-register.js?v=20261020-allroles-readonly01', 'data-jo-register-js');
+        await loadScriptOnce('js/jo-register.js?v=20261221-staff-assignment01', 'data-jo-register-js');
         if (typeof window.initializeJORegister === 'function') await window.initializeJORegister();
     } catch (error) {
         console.error('JO Register initialization failed:', error);
@@ -4137,7 +4137,7 @@ document.addEventListener(
 <script src="js/offline-manager.js?v=20261202-systemwide02"></script>
 <script src="js/sync-manager.js?v=20261109-maintenance01"></script>
 <script src="js/sales-order.js?v=20261202-demo-api-fix01"></script>
-<script src="js/role-action-visibility.js?v=20261215-role-preview-01"></script>
+<script src="js/role-action-visibility.js?v=20261221-tl-isolation01"></script>
 <script src="js/messages.js?v=20261217-attachments-01"></script>
 <script src="js/request-center.js?v=20261217-form-layout-fix01"></script>
 <script src="js/liquidation.js?v=20261125-live02"></script>
@@ -4366,7 +4366,7 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <script src="js/help-feedback.js?v=20261125-05"></script>
-<script src="js/sidebar-navigation.js?v=20261217-request-center-sidebar-fix01"></script>\n<script src="js/table-pagination.js?v=20261202-01"></script>
+<script src="js/sidebar-navigation.js?v=20261221-tl-nav01"></script>\n<script src="js/table-pagination.js?v=20261202-01"></script>
 
 </body>
 
