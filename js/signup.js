@@ -399,8 +399,13 @@ document.addEventListener(
                     "FINANCE",
                     "PAYMENT",
                     "PRODUCTION STAFF",
-                    "PRODUCTION TL",
-                    "PRODUCTION"
+                    "TL WIRING",
+                    "TL BUSBARRING",
+                    "TL QC",
+                    "TL FINAL ASSEMBLY",
+                    "TL POWDER COATING",
+                    "TL FABRICATION",
+                    "TL MACHINES"
 
                 ];
 
