@@ -2319,3 +2319,112 @@ body.sidebar-collapsed .sidebar .menu .menu-btn .sidebar-item-label { max-width:
 body.sidebar-collapsed .sidebar .menu .menu-btn[title] { position:relative; }
 body.sidebar-collapsed .sidebar .menu .menu-btn[title]:hover::after { content:attr(title); position:absolute; left:calc(100% + 12px); top:50%; transform:translateY(-50%); z-index:2500; padding:8px 11px; border-radius:8px; background:#0f172a; color:#fff; font-size:12px; line-height:1.2; font-weight:600; white-space:nowrap; box-shadow:0 6px 18px rgba(0,0,0,.22); pointer-events:none; }
 body.sidebar-collapsed .sidebar .menu .menu-btn[title]:hover { overflow:visible!important; }
+
+
+
+/* =========================================================
+   ADMIN PROFILE — PRODUCTION SETUP ACTION
+========================================================= */
+.admin-production-action {
+    margin-top: 16px;
+    max-width: 560px;
+}
+.admin-production-button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 88px;
+    padding: 15px 17px;
+    overflow: hidden;
+    text-align: left;
+    color: #f8fafc;
+    background: linear-gradient(112deg, #102b3f 0%, #124d43 58%, #16724e 100%);
+    border: 1px solid rgba(34, 197, 94, .28);
+    border-radius: 15px;
+    box-shadow: 0 8px 22px rgba(15, 45, 58, .16), inset 0 1px 0 rgba(255,255,255,.10);
+    cursor: pointer;
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.admin-production-button::after {
+    content: "";
+    position: absolute;
+    width: 150px;
+    height: 150px;
+    right: 32px;
+    top: -92px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.055);
+    pointer-events: none;
+}
+.admin-production-button:hover {
+    transform: translateY(-2px);
+    border-color: rgba(74, 222, 128, .65);
+    box-shadow: 0 13px 28px rgba(15, 45, 58, .23), inset 0 1px 0 rgba(255,255,255,.13);
+}
+.admin-production-button:active { transform: translateY(0); }
+.admin-production-button:focus-visible {
+    outline: 3px solid rgba(34, 197, 94, .45);
+    outline-offset: 3px;
+}
+.admin-production-icon {
+    z-index: 1;
+    display: grid;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    color: #b8f3d0;
+    background: rgba(255,255,255,.11);
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 13px;
+}
+.admin-production-icon svg { width: 27px; height: 27px; }
+.admin-production-copy {
+    z-index: 1;
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.admin-production-kicker {
+    color: #a7e9c3;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.35px;
+}
+.admin-production-title {
+    color: #fff;
+    font-size: 15px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: .1px;
+}
+.admin-production-description {
+    color: rgba(241, 250, 245, .78);
+    font-size: 10.5px;
+    line-height: 1.4;
+}
+.admin-production-arrow {
+    z-index: 1;
+    display: grid;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    margin-left: auto;
+    place-items: center;
+    color: #d1fae5;
+    background: rgba(255,255,255,.10);
+    border-radius: 50%;
+    font-size: 18px;
+    transition: transform .2s ease, background .2s ease;
+}
+.admin-production-button:hover .admin-production-arrow {
+    transform: translateX(3px);
+    background: rgba(255,255,255,.18);
+}
+@media (max-width: 520px) {
+    .admin-production-action { max-width: 100%; }
+    .admin-production-button { gap: 11px; padding: 13px; }
+    .admin-production-description { font-size: 9.5px; }
+}
