@@ -73,7 +73,7 @@ function productionStaffAssignItem(payload) {
         sh.getRange(rowNo,h.UPDATED_BY+1).setValue(user.username);
       }
     });
-    return {success:true,message:"JO item assignment saved.",soItemId:id,assignedSections:Object.keys(seen)};
+    const latest=sh.getDataRange().getValues();\n    for(let r=1;r<latest.length;r++){\n      if(String(latest[r][h.SO_ITEM_ID]||"").trim()!==id)continue;\n      const sec=String(latest[r][h.SECTION]||"").trim().toUpperCase();\n      if(String(latest[r][h.REQUIRED]).toUpperCase()==="TRUE"&&!seen[sec]&&String(latest[r][h.ASSIGNED_USERNAME]||"").trim()){\n        sh.getRange(r+1,h.ASSIGNED_USERNAME+1).setValue("");\n        sh.getRange(r+1,h.UPDATED_AT+1).setValue(now);\n        sh.getRange(r+1,h.UPDATED_BY+1).setValue(user.username);\n      }\n    }\n    return {success:true,message:"JO item assignment saved.",soItemId:id,assignedSections:Object.keys(seen)};
   } catch(e) { return {success:false,message:e.message||String(e)}; }
   finally { try{lock.releaseLock();}catch(ignore){} }
 }
