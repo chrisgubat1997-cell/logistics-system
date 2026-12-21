@@ -106,7 +106,7 @@ function saveProductionTransferEntry(payload) {
   const lock=LockService.getScriptLock();
   try {
     lock.waitLock(30000);payload=payload||{};
-    const user=authorizeRole_(payload,["ADMIN","PRODUCTION"]),route=productionHistoryRoute_(payload.routeId);
+    const user=authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION"]),route=productionHistoryRoute_(payload.routeId);
     productionHistoryRequireRouteAccess_(user,route);
     const to=productionNormSection_(payload.toSection),qty=Number(payload.qtyTransferred),date=String(payload.transferDate||"").trim(),remarks=String(payload.remarks||"").trim();
     if(!to||to===route.section)throw new Error("Select a different valid receiving section.");
@@ -128,7 +128,7 @@ function productionHistoryTransferredQty_(routeId) { const sh=productionHistoryS
 function confirmProductionTransferReceived(payload) {
   const lock=LockService.getScriptLock();
   try {
-    lock.waitLock(30000);payload=payload||{};const user=authorizeRole_(payload,["ADMIN","PRODUCTION"]);
+    lock.waitLock(30000);payload=payload||{};const user=authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION"]);
     const sh=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),v=sh.getDataRange().getValues(),h=productionHistoryMap_(sh),id=String(payload.transferId||"").trim(),date=String(payload.receivedDate||"").trim();
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Select a valid received date.");
     for(let r=1;r<v.length;r++)if(String(v[r][h.TRANSFER_ID]||"")===id){
@@ -144,7 +144,7 @@ function getProductionItemHistory(payload) {
   try {
     const user=authorizeRole_(payload,PRODUCTION_MONITOR_READ_ROLES_),routeId=String(payload.routeId||"").trim();
     const route=productionHistoryRoute_(routeId);
-    if(user.role==="PRODUCTION")productionHistoryRequireRouteAccess_(user,route);
+    if(["PRODUCTION TL","PRODUCTION"].includes(user.role))productionHistoryRequireRouteAccess_(user,route);
     const cs=productionHistorySheet_("PRODUCTION_COMPLETION_HISTORY",PRODUCTION_COMPLETION_HISTORY_HEADERS_),cv=cs.getDataRange().getValues(),ch=productionHistoryMap_(cs),completions=[];
     for(let r=1;r<cv.length;r++)if(String(cv[r][ch.ROUTE_ID]||"")===routeId){const x=cv[r];completions.push({completionId:String(x[ch.COMPLETION_ID]||""),qty:Number(x[ch.QTY_DONE]||0),date:productionDate_(x[ch.COMPLETION_DATE]),remarks:String(x[ch.REMARKS]||""),recordedBy:String(x[ch.RECORDED_BY]||"")});}
     const ts=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),tv=ts.getDataRange().getValues(),th=productionHistoryMap_(ts),transfers=[];
