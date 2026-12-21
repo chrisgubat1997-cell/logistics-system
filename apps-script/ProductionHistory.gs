@@ -35,11 +35,11 @@ function productionHistoryRoute_(routeId) {
   throw new Error("Production route was not found.");
 }
 function productionHistoryRequireRouteAccess_(user, route) {
-  if (!route.required) throw new Error("This section is not required for the selected item.");
+  if (!route.required) throw new Error("This section is marked Not Required.");
   if (user.role==="ADMIN") return;
   if (!productionIsTLRole_(user.role)) throw new Error("Your account is view-only for production monitoring.");
   const tl=productionGetTLAssignment_(user.username);
-  if (!tl || tl.section!==route.section || route.assignedUsername.toLowerCase()!==user.username.toLowerCase()) {
+  if (!tl || tl.section!==route.section) {
     throw new Error("Access denied. This item is not assigned to your Production section account.");
   }
 }
@@ -52,6 +52,7 @@ function productionHistoryGetItemQty_(soItemId) {
 }
 function getProductionDepartmentMonitoringData(payload) {
   try {
+    productionEnsureAutomaticRoutes_();
     const user=authorizeRole_(payload,PRODUCTION_MONITOR_READ_ROLES_);
     const so=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
     const items=getSheet(CONFIG.SHEETS.SALES_ORDER_ITEMS).getDataRange().getValues();
@@ -67,7 +68,7 @@ function getProductionDepartmentMonitoringData(payload) {
     const out=[];
     for(let r=1;r<items.length;r++){const x=items[r],soNo=String(x[ii("SO_NUMBER")]||"").trim(),order=posted[soNo];if(!order)continue;const idCol=ii("SO_ITEM_ID")>=0?ii("SO_ITEM_ID"):ii("ITEM_ID"),id=String(x[idCol]||"").trim();if(!id)continue;
       let itemRoutes=routes[id]||[];
-      if(productionIsTLRole_(user.role)){const tl=productionGetTLAssignment_(user.username);if(!tl){continue;}itemRoutes=itemRoutes.filter(rt=>rt.required&&rt.section===tl.section&&rt.assignedUsername.toLowerCase()===user.username.toLowerCase());if(!itemRoutes.length)continue;}
+      if(productionIsTLRole_(user.role)){const tl=productionGetTLAssignment_(user.username);if(!tl){continue;}itemRoutes=itemRoutes.filter(rt=>rt.section===tl.section);if(!itemRoutes.length)continue;}
       itemRoutes=itemRoutes.map(rt=>Object.assign({},rt,{qtyDone:Number(qtyByRoute[rt.routeId]||0),latest:latestByRoute[rt.routeId]||null}));
       out.push({soItemId:id,soNumber:soNo,jobOrder:order.jo,clientName:order.client,itemNumber:ii("ITEM_NUMBER")>=0?String(x[ii("ITEM_NUMBER")]||""):"",itemName:ii("ITEM_NAME")>=0?String(x[ii("ITEM_NAME")]||""):"",orderedQty:ii("QTY")>=0?Number(x[ii("QTY")]||0):0,qtyDone:0,routes:itemRoutes});
     }
@@ -152,4 +153,27 @@ function getProductionItemHistory(payload) {
     for(let r=1;r<tv.length;r++)if(String(tv[r][th.ROUTE_ID]||"")===routeId){const x=tv[r];transfers.push({transferId:String(x[th.TRANSFER_ID]||""),fromSection:String(x[th.FROM_SECTION]||""),toSection:String(x[th.TO_SECTION]||""),qty:Number(x[th.QTY_TRANSFERRED]||0),date:productionDate_(x[th.TRANSFER_DATE]),remarks:String(x[th.REMARKS]||""),recordedBy:String(x[th.RECORDED_BY]||""),receivedBy:String(x[th.RECEIVED_BY]||""),receivedDate:productionDate_(x[th.RECEIVED_DATE])});}
     return {success:true,route:route,completions:completions,transfers:transfers};
   } catch(e) {return {success:false,message:e.message||String(e)};}
+}
+
+
+function skipProductionTLItem(payload) {
+  const lock=LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);payload=payload||{};
+    const user=authorizeRole_(payload,PRODUCTION_TL_ROLE_NAMES_);
+    const route=productionHistoryRoute_(payload.routeId),tl=productionGetTLAssignment_(user.username);
+    if(!tl||tl.section!==route.section)throw new Error("You can only skip items in your assigned section.");
+    if(!route.required)throw new Error("This item is already marked Not Required.");
+    const reason=String(payload.reason||"").trim();
+    if(reason.length<3)throw new Error("Please enter a reason of at least 3 characters.");
+    if(reason.length>1000)throw new Error("Reason must be 1,000 characters or fewer.");
+    const h=productionHeaderMap_(route.sheet),now=new Date();
+    route.sheet.getRange(route.row,h.REQUIRED+1).setValue(false);
+    route.sheet.getRange(route.row,h.STATUS+1).setValue("SKIPPED");
+    route.sheet.getRange(route.row,h.REMARKS+1).setValue("NOT REQUIRED: "+reason);
+    route.sheet.getRange(route.row,h.UPDATED_AT+1).setValue(now);
+    route.sheet.getRange(route.row,h.UPDATED_BY+1).setValue(user.username);
+    return {success:true,message:"Item marked Not Required for "+route.section+"."};
+  } catch(e) {return {success:false,message:e.message||String(e)};}
+  finally {try{lock.releaseLock();}catch(ignore){}}
 }
