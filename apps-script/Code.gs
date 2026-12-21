@@ -326,6 +326,21 @@ case "deleteFleetRecord":
     case "getPlantMonitoringData":
       return getPlantMonitoringData(payload);
 
+    case "getProductionDepartmentMonitoringData":
+      return getProductionDepartmentMonitoringData(payload);
+
+    case "saveProductionCompletionEntry":
+      return saveProductionCompletionEntry(payload);
+
+    case "saveProductionTransferEntry":
+      return saveProductionTransferEntry(payload);
+
+    case "confirmProductionTransferReceived":
+      return confirmProductionTransferReceived(payload);
+
+    case "getProductionItemHistory":
+      return getProductionItemHistory(payload);
+
     case "getProductionAccuracyDashboard":
       return getProductionAccuracyDashboard(payload);
 
