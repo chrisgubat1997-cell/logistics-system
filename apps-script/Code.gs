@@ -320,6 +320,9 @@ case "deleteFleetRecord":
     case "productionUpdateTLItem":
       return productionUpdateTLItem(payload);
 
+    case "skipProductionTLItem":
+      return skipProductionTLItem(payload);
+
     case "getJORegisterData":
       return getJORegisterData(payload);
 
