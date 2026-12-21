@@ -1,0 +1,19 @@
+/* LOGIS-TECH — Production TL Interface Preview (sample data only) */
+(function(){
+"use strict";
+const sections=["ENGINEERING / PROGRAM","MACHINERIES","FABRICATION","BUSBARRING","POWDER COATING","FINAL ASSEMBLY","WIRING","QUALITY CONTROL","LOGISTICS"];
+const samples=[
+ {jo:"JO-GM-26041",so:"SO-GM-26088",item:"1",name:"Main Distribution Panel – MDP-01",customer:"Sample Industrial Corp.",qty:2,status:"ONGOING",date:"",remarks:"Fabrication of enclosure in progress."},
+ {jo:"JO-GM-26042",so:"SO-GM-26091",item:"2",name:"Power Distribution Board – PDB-02",customer:"Northfield Manufacturing",qty:1,status:"NOT STARTED",date:"",remarks:"Waiting for material release."},
+ {jo:"JO-GM-26039",so:"SO-GM-26075",item:"1",name:"Automatic Transfer Switch – ATS-01",customer:"Sample Industrial Corp.",qty:1,status:"COMPLETED",date:"2026-12-18",remarks:"Section completed; forwarded to next process."},
+ {jo:"JO-GM-26045",so:"SO-GM-26102",item:"3",name:"Lighting Panel Board – LPB-03",customer:"Metro Facilities",qty:4,status:"ONGOING",date:"",remarks:"Working on assigned components."}
+];
+let selected=0,section=sections[2];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function list(){const q=($("tlPreviewSearch")?.value||"").toLowerCase(),st=$("tlPreviewStatusFilter")?.value||"";return samples.map((x,i)=>({...x,index:i})).filter(x=>(!q||[x.jo,x.so,x.name,x.customer].join(" ").toLowerCase().includes(q))&&(!st||x.status===st));}
+function render(){const data=list(),host=$("tlPreviewCards");if(!host)return;$("tlPreviewCount").textContent=data.length+" ITEMS";$("tlPreviewAssigned").textContent=samples.length;$("tlPreviewNotStarted").textContent=samples.filter(x=>x.status==="NOT STARTED").length;$("tlPreviewOngoing").textContent=samples.filter(x=>x.status==="ONGOING").length;$("tlPreviewCompleted").textContent=samples.filter(x=>x.status==="COMPLETED").length;if(!data.length){host.innerHTML='<div class="tl-preview-empty">No assigned items match your filters.</div>';return;}host.innerHTML=data.map(x=>'<button type="button" class="tl-preview-card '+(selected===x.index?'selected':'')+'" data-index="'+x.index+'"><div class="tl-preview-card-top"><strong>'+esc(x.jo)+' · ITEM '+esc(x.item)+'</strong><span class="tl-preview-status '+x.status.toLowerCase().replace(/ /g,"-")+'">'+esc(x.status)+'</span></div><p>'+esc(x.name)+'</p><small>'+esc(x.so)+' · '+esc(x.customer)+' · Qty '+esc(x.qty)+'</small></button>').join("");renderDetail();}
+function renderDetail(){const x=samples[selected],host=$("tlPreviewDetail");if(!x||!host)return;host.innerHTML='<span class="tl-preview-eyebrow">'+esc(section)+'</span><h2>'+esc(x.jo)+' · Item '+esc(x.item)+'</h2><p>'+esc(x.name)+'<br>'+esc(x.customer)+' · '+esc(x.so)+' · Ordered Qty: '+esc(x.qty)+'</p><div class="tl-preview-detail-grid"><label>Section Status<select disabled><option>'+esc(x.status)+'</option></select></label><label>Completed Date<input type="date" value="'+esc(x.date)+'" disabled></label><label class="wide">Section Remarks<textarea disabled>'+esc(x.remarks)+'</textarea></label></div><div class="tl-preview-readonly-note">This is a visual preview with sample data. In the live TL portal, the assigned Team Leader will be able to update status, completion date, and remarks for their own assigned items.</div>';}
+function init(){if(!$("tlPreviewRoot")||$("tlPreviewRoot").dataset.initialized)return;$("tlPreviewRoot").dataset.initialized="true";$("tlPreviewSection").addEventListener("change",e=>{section=e.target.value;renderDetail();});$("tlPreviewSearch").addEventListener("input",render);$("tlPreviewStatusFilter").addEventListener("change",render);$("tlPreviewCards").addEventListener("click",e=>{const b=e.target.closest("[data-index]");if(!b)return;selected=Number(b.dataset.index);render();});render();}
+window.initializeProductionTLPreview=init;
+})();
