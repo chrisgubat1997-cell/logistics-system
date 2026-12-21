@@ -148,6 +148,23 @@
                 button.removeAttribute("aria-hidden");
             }
         });
+        if(role==="PRODUCTION TL"){
+            const plantLabel=document.querySelector(".sidebar [data-nav-page=\"plantMonitoring\"] .sidebar-item-label");
+            const aboutLabel=document.querySelector(".sidebar [data-nav-page=\"about\"] .sidebar-item-label");
+            if(plantLabel)plantLabel.textContent="Plant Dashboard";
+            if(aboutLabel)aboutLabel.textContent="About System";
+            const globalSearch=document.getElementById("globalSOSearchWrap");if(globalSearch)globalSearch.style.display="none";
+            const companyContext=document.getElementById("companyContext");if(companyContext)companyContext.style.display="none";
+            const companySwitch=document.getElementById("companySwitchButton");if(companySwitch)companySwitch.style.display="none";
+        }else{
+            const plantLabel=document.querySelector(".sidebar [data-nav-page=\"plantMonitoring\"] .sidebar-item-label");
+            const aboutLabel=document.querySelector(".sidebar [data-nav-page=\"about\"] .sidebar-item-label");
+            if(plantLabel)plantLabel.textContent="Plant Monitoring";
+            if(aboutLabel)aboutLabel.textContent="About LOGIS-TECH";
+            const globalSearch=document.getElementById("globalSOSearchWrap");if(globalSearch)globalSearch.style.removeProperty("display");
+            const companyContext=document.getElementById("companyContext");if(companyContext)companyContext.style.removeProperty("display");
+            const companySwitch=document.getElementById("companySwitchButton");if(companySwitch)companySwitch.style.removeProperty("display");
+        }
         document.querySelectorAll(".sidebar .menu .nav-group").forEach(function(group){
             if(role==="PRODUCTION TL"){
                 const visible=Array.from(group.querySelectorAll(".nav-group-item")).some(function(button){return allowedTL.includes(button.dataset.navPage||"");});
