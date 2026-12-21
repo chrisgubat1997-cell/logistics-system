@@ -168,7 +168,7 @@ function routeRequest(
   // Login, ping, and maintenance control remain available.
   const maintenanceExemptActions = ["ping", "login", "getSystemMaintenanceStatus", "getDatabaseEnvironmentStatus", "setSystemMaintenanceMode", "setDatabaseEnvironment"];
   if (maintenanceExemptActions.indexOf(String(action)) === -1 && isSystemMaintenanceEnabled_()) {
-    const maintenanceAccount = authorizeRole_(payload, ["ADMIN", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "PRODUCTION", "PRODUCTION STAFF", "PRODUCTION TL", "ACCOUNTING"]);
+    const maintenanceAccount = authorizeRole_(payload, ["ADMIN", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "PRODUCTION", "PRODUCTION STAFF", "PRODUCTION TL", "TL WIRING", "TL BUSBARRING", "TL QC", "TL FINAL ASSEMBLY", "TL POWDER COATING", "TL FABRICATION", "TL MACHINES", "ACCOUNTING"]);
     if (maintenanceAccount.role !== "ADMIN") {
       return {
         success: false,
