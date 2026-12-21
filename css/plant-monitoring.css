@@ -127,3 +127,32 @@
 .pm-entry-form button:disabled{opacity:.5;cursor:wait}
 .pm-receive{margin-top:8px;padding:6px 9px;font-size:9px}
 @media(max-width:700px){.pm-entry-grid{grid-template-columns:1fr}.pm-history-body{max-height:30vh}.pm-history-list article>div{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+/* Compact typography — All Departments JO Item Monitoring */
+.plant-monitoring .plant-header h1{font-size:20px!important;line-height:1.2}
+.plant-monitoring .plant-header p{font-size:10px!important}
+.plant-monitoring .plant-eyebrow{font-size:8px!important;letter-spacing:.08em}
+.plant-monitoring .plant-toolbar label{font-size:9px!important}
+.plant-monitoring .plant-toolbar input,
+.plant-monitoring .plant-toolbar select{font-size:10px!important;padding:7px 9px}
+.plant-monitoring .plant-message{font-size:10px!important;padding:8px 10px}
+.plant-monitoring .plant-panel-head h2,
+#plantTableTitle{font-size:13px!important;line-height:1.25}
+.plant-monitoring .plant-panel-head p,
+#plantCount{font-size:9px!important}
+.plant-monitoring .plant-live{font-size:8px!important}
+.pm-department-table{font-size:9px!important;line-height:1.25}
+.pm-department-table th{font-size:8px!important;line-height:1.2;padding:7px 6px!important;white-space:normal}
+.pm-department-table td{font-size:9px!important;padding:6px 5px!important}
+.pm-department-table td strong{font-size:9px!important}
+.pm-section-cell{gap:2px;padding:5px 5px;border-radius:6px;min-width:82px}
+.pm-section-cell strong{font-size:9px!important}
+.pm-section-cell small,.pm-section-cell span{font-size:7px!important}
+.pm-sub{font-size:8px!important}
+.pm-remarks{font-size:8px!important}
+@media(max-width:700px){
+ .plant-monitoring .plant-header h1{font-size:18px!important}
+ .pm-department-table th{font-size:7px!important}
+ .pm-department-table td{font-size:8px!important}
+}
