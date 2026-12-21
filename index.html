@@ -1318,11 +1318,22 @@
 
             </div>
 
-            <div id="adminProductionSetupAction" style="display:none; margin-top:12px;">
-                <button type="button" class="login-btn" onclick="showPage('productionAdmin', this)" style="display:inline-flex; align-items:center; justify-content:center; width:auto; min-width:220px; padding:12px 20px;">
-                    PRODUCTION SETUP / TL ACCOUNTS
+            <div id="adminProductionSetupAction" class="admin-production-action" style="display:none;">
+                <button type="button" class="admin-production-button" onclick="showPage('productionAdmin', this)" aria-label="Open Production Setup and Team Leader Accounts">
+                    <span class="admin-production-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 3.5 14 5l2.5-.1.8 2.4 2 1.5-.8 2.4.8 2.4-2 1.5-.8 2.4-2.5-.1-2 1.5-2-1.5-2.5.1-.8-2.4-2-1.5.8-2.4-.8-2.4 2-1.5.8-2.4 2.5.1L12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                            <circle cx="12" cy="11.5" r="3" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M7.5 19.5c.8-2 2.3-3 4.5-3s3.7 1 4.5 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="admin-production-copy">
+                        <span class="admin-production-kicker">ADMIN WORKSPACE</span>
+                        <span class="admin-production-title">Production Setup</span>
+                        <span class="admin-production-description">Manage TL accounts, section assignments &amp; JO routing</span>
+                    </span>
+                    <span class="admin-production-arrow" aria-hidden="true">→</span>
                 </button>
-                <p style="margin:8px 0 0; color:var(--text-secondary, #64748b); font-size:12px;">Administrator access only — create TL accounts and assign JO sections.</p>
             </div>
 
             <div id="adminCreateAccountAction" style="display:none; margin-top:18px;">
