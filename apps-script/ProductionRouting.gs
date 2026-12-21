@@ -257,6 +257,7 @@ function productionUpdateTLItem(payload) {
     if(rowNo<0)throw new Error("Assigned production task was not found.");
     const date=String(payload.completedDate||"").trim(),remarks=String(payload.remarks||"").trim();
     if(status==="COMPLETED"&&!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Select the completed date before saving.");
+    if(status==="COMPLETED"){const ordered=productionHistoryGetItemQty_(String(v[rowNo-1][h.SO_ITEM_ID]||""));const completed=productionHistoryRouteQty_(routeId);if(completed<ordered)throw new Error("This item cannot be marked COMPLETED until the full ordered quantity is recorded in Completion History.");}
     if(remarks.length>1000)throw new Error("Remarks must be 1,000 characters or fewer.");
     const now=new Date();
     sh.getRange(rowNo,h.STATUS+1).setValue(status);
