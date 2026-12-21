@@ -311,6 +311,12 @@ case "deleteFleetRecord":
     case "getProductionTLPortalData":
       return getProductionTLPortalData(payload);
 
+    case "productionStaffGetAssignmentData":
+      return productionStaffGetAssignmentData(payload);
+
+    case "productionStaffAssignItem":
+      return productionStaffAssignItem(payload);
+
     case "productionUpdateTLItem":
       return productionUpdateTLItem(payload);
 
