@@ -1732,7 +1732,7 @@ async function loadProductionAdminModule() {
         }
     }
     try {
-        await loadScriptOnce('js/production-admin.js?v=20261221-production-admin01', 'data-production-admin-js');
+        await loadScriptOnce('js/production-admin.js?v=20261221-tl-roletypes02-production-admin01', 'data-production-admin-js');
         if (typeof window.initializeProductionAdmin === 'function') await window.initializeProductionAdmin();
     } catch (error) {
         console.error('Production Setup initialization failed:', error);
@@ -4137,7 +4137,7 @@ document.addEventListener(
 <script src="js/offline-manager.js?v=20261202-systemwide02"></script>
 <script src="js/sync-manager.js?v=20261109-maintenance01"></script>
 <script src="js/sales-order.js?v=20261202-demo-api-fix01"></script>
-<script src="js/role-action-visibility.js?v=20261221-tl-isolation01"></script>
+<script src="js/role-action-visibility.js?v=20261221-tl-roletypes02"></script>
 <script src="js/messages.js?v=20261217-attachments-01"></script>
 <script src="js/request-center.js?v=20261217-form-layout-fix01"></script>
 <script src="js/liquidation.js?v=20261125-live02"></script>
