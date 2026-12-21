@@ -15,8 +15,8 @@ function requireJORegisterAccess_(payload, requireManage) {
   const context = establishCompanyContext_(payload);
   const role = String(context.role || "").trim().toUpperCase();
 
-  if (requireManage && !["ADMIN", "PRODUCTION"].includes(role)) {
-    throw new Error("Access denied. JO Register updates require an Admin or Production account.");
+  if (requireManage && !["ADMIN", "PRODUCTION", "PRODUCTION STAFF"].includes(role)) {
+    throw new Error("Access denied. JO Register updates require an Admin, Production Staff, or legacy Production account.");
   }
 
   return {
