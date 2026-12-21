@@ -21,7 +21,7 @@
         fleetAnalytics: ["ADMIN", "LOGISTICS"],
         fleetDataEntry: ["ADMIN", "LOGISTICS"],
         revolvingFund: ["ADMIN", "LOGISTICS"],
-        plantMonitoring: ["ADMIN", "PRODUCTION", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "ACCOUNTING"]
+        plantMonitoring: ["ADMIN", "PRODUCTION", "PRODUCTION TL", "PRODUCTION", "TL WIRING", "TL BUSBARRING", "TL QC", "TL FINAL ASSEMBLY", "TL POWDER COATING", "TL FABRICATION", "TL MACHINES", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "ACCOUNTING"]
     };
 
     const ROOTS = [
@@ -51,6 +51,7 @@
         }
     }
 
+    function isProductionTLRole(role) { return role === "PRODUCTION TL" || role === "PRODUCTION" || /^TL (WIRING|BUSBARRING|QC|FINAL ASSEMBLY|POWDER COATING|FABRICATION|MACHINES)$/.test(role); }
     function roleMatches(allowedRoles, role) {
         const normalized = String(role || "").toUpperCase().trim();
         const roleParts = normalized.split(/[\\/|,;]+/).map(function (part) {
@@ -139,7 +140,7 @@
         const role=currentRole();
         const allowedTL=["messages","plantMonitoring","settings","about","helpFeedback","productionTLPreview"];
         document.querySelectorAll(".sidebar .menu .menu-btn").forEach(function(button){
-            if(role==="PRODUCTION TL"){
+            if(isProductionTLRole(role)){
                 const visible=allowedTL.includes(button.dataset.navPage||"");
                 button.style.setProperty("display",visible?"flex":"none","important");
                 button.setAttribute("aria-hidden",String(!visible));
