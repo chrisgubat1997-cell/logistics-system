@@ -398,6 +398,8 @@ document.addEventListener(
                     "ACCOUNTING",
                     "FINANCE",
                     "PAYMENT",
+                    "PRODUCTION STAFF",
+                    "PRODUCTION TL",
                     "PRODUCTION"
 
                 ];
