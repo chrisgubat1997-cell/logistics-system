@@ -176,7 +176,9 @@ function createAccount(payload) {
     "ACCOUNTING",
     "FINANCE",
     "PAYMENT",
-    "PRODUCTION"
+    "PRODUCTION",
+    "PRODUCTION STAFF",
+    "PRODUCTION TL"
 
   ];
 
