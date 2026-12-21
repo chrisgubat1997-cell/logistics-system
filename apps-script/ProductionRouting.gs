@@ -276,7 +276,7 @@ function productionUpdateTLItem(payload) {
   const lock=LockService.getScriptLock();
   try{
     lock.waitLock(30000);
-    const user=requireProductionOrdersUser_(payload,["PRODUCTION TL","PRODUCTION"]);
+    const user=requireProductionOrdersUser_(payload,PRODUCTION_TL_ROLE_NAMES_);
     const tl=productionGetTLAssignment_(user.username);
     if(!tl||!tl.section)throw new Error("Your Production account has no assigned section.");
     const routeId=String(payload.routeId||"").trim();
