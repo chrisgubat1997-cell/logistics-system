@@ -11,7 +11,7 @@ const PRODUCTION_TRANSFER_HISTORY_HEADERS_ = [
   "FROM_SECTION","TO_SECTION","QTY_TRANSFERRED","TRANSFER_DATE","REMARKS",
   "RECORDED_BY","RECEIVED_BY","RECEIVED_DATE","CREATED_AT"
 ];
-const PRODUCTION_MONITOR_READ_ROLES_ = ["ADMIN","SALES","LOGISTICS","FINANCE","PAYMENT","ACCOUNTING","PRODUCTION TL","PRODUCTION"];
+const PRODUCTION_MONITOR_READ_ROLES_ = ["ADMIN","SALES","LOGISTICS","FINANCE","PAYMENT","ACCOUNTING"].concat(PRODUCTION_TL_ROLE_NAMES_);
 
 function productionHistorySheet_(name, headers) {
   const ss = getSheet(CONFIG.SHEETS.SALES_ORDERS).getParent();
@@ -37,7 +37,7 @@ function productionHistoryRoute_(routeId) {
 function productionHistoryRequireRouteAccess_(user, route) {
   if (!route.required) throw new Error("This section is not required for the selected item.");
   if (user.role==="ADMIN") return;
-  if (!["PRODUCTION TL","PRODUCTION"].includes(user.role)) throw new Error("Your account is view-only for production monitoring.");
+  if (!productionIsTLRole_(user.role)) throw new Error("Your account is view-only for production monitoring.");
   const tl=productionGetTLAssignment_(user.username);
   if (!tl || tl.section!==route.section || route.assignedUsername.toLowerCase()!==user.username.toLowerCase()) {
     throw new Error("Access denied. This item is not assigned to your Production section account.");
@@ -67,7 +67,7 @@ function getProductionDepartmentMonitoringData(payload) {
     const out=[];
     for(let r=1;r<items.length;r++){const x=items[r],soNo=String(x[ii("SO_NUMBER")]||"").trim(),order=posted[soNo];if(!order)continue;const idCol=ii("SO_ITEM_ID")>=0?ii("SO_ITEM_ID"):ii("ITEM_ID"),id=String(x[idCol]||"").trim();if(!id)continue;
       let itemRoutes=routes[id]||[];
-      if(["PRODUCTION TL","PRODUCTION"].includes(user.role)){const tl=productionGetTLAssignment_(user.username);if(!tl){continue;}itemRoutes=itemRoutes.filter(rt=>rt.required&&rt.section===tl.section&&rt.assignedUsername.toLowerCase()===user.username.toLowerCase());if(!itemRoutes.length)continue;}
+      if(productionIsTLRole_(user.role)){const tl=productionGetTLAssignment_(user.username);if(!tl){continue;}itemRoutes=itemRoutes.filter(rt=>rt.required&&rt.section===tl.section&&rt.assignedUsername.toLowerCase()===user.username.toLowerCase());if(!itemRoutes.length)continue;}
       itemRoutes=itemRoutes.map(rt=>Object.assign({},rt,{qtyDone:Number(qtyByRoute[rt.routeId]||0),latest:latestByRoute[rt.routeId]||null}));
       out.push({soItemId:id,soNumber:soNo,jobOrder:order.jo,clientName:order.client,itemNumber:ii("ITEM_NUMBER")>=0?String(x[ii("ITEM_NUMBER")]||""):"",itemName:ii("ITEM_NAME")>=0?String(x[ii("ITEM_NAME")]||""):"",orderedQty:ii("QTY")>=0?Number(x[ii("QTY")]||0):0,qtyDone:0,routes:itemRoutes});
     }
@@ -82,7 +82,7 @@ function saveProductionCompletionEntry(payload) {
   const lock=LockService.getScriptLock();
   try {
     lock.waitLock(30000);payload=payload||{};
-    const user=authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION"]),route=productionHistoryRoute_(payload.routeId);
+    const user=authorizeRole_(payload,["ADMIN"].concat(PRODUCTION_TL_ROLE_NAMES_)),route=productionHistoryRoute_(payload.routeId);
     productionHistoryRequireRouteAccess_(user,route);
     const qty=Number(payload.qtyDone),date=String(payload.completionDate||"").trim(),remarks=String(payload.remarks||"").trim();
     if(!isFinite(qty)||qty<=0)throw new Error("Enter a completion quantity greater than zero.");
