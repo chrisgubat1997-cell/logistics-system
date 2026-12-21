@@ -454,6 +454,10 @@
             <div id="productionAdminModule"></div>
         </div>
 
+        <div id="productionTLPreview" class="page">
+            <div id="productionTLPreviewModule"></div>
+        </div>
+
         <!-- =================================================
              DELIVERY MODULE
         ================================================== -->
@@ -1460,6 +1464,7 @@ function showPage(pageId, button) {
         joRegister: '#7c3aed',
         plantMonitoring: '#16865b',
         productionAdmin: '#16865b',
+        productionTLPreview: '#16865b',
         delivery: '#0891b2',
         fleetAnalytics: '#0d9488',
         fleetDataEntry: '#0f766e',
@@ -1555,6 +1560,10 @@ function showPage(pageId, button) {
 
     if (pageId === 'productionAdmin') {
         loadProductionAdminModule();
+    }
+
+    if (pageId === 'productionTLPreview') {
+        loadProductionTLPreviewModule();
     }
 
     /* =====================================================
@@ -1729,6 +1738,24 @@ async function loadProductionAdminModule() {
         console.error('Production Setup initialization failed:', error);
         container.insertAdjacentHTML('afterbegin', '<div class="jo-access-denied">Unable to initialize Production Setup.</div>');
     }
+}
+
+async function loadProductionTLPreviewModule() {
+    const container = document.getElementById('productionTLPreviewModule');
+    if (!container) return;
+    if (!container.dataset.loaded) {
+        try {
+            const response = await fetch('pages/production-tl-preview.html?v=20261221-tl-preview01', { cache: 'no-store' });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            container.innerHTML = await response.text();
+            container.dataset.loaded = 'true';
+        } catch (error) {
+            container.innerHTML = '<div class="jo-access-denied"><h2>Unable to load TL Preview</h2><p>' + String(error.message || error) + '</p></div>';
+            return;
+        }
+    }
+    await loadScriptOnce('js/production-tl-preview.js?v=20261221-tl-preview01', 'data-production-tl-preview-js');
+    if (typeof window.initializeProductionTLPreview === 'function') window.initializeProductionTLPreview();
 }
 
 /* =========================================================
