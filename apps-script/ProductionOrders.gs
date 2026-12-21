@@ -3,7 +3,7 @@
    PRODUCTION QUEUE + IN-APP NOTIFICATIONS
    ========================================================= */
 
-function requireProductionOrdersUser_(payload, allowedRoles) {
+const PRODUCTION_ORDER_NOTIFICATION_ROLES_ = [\n  "PRODUCTION STAFF", "PRODUCTION", "PRODUCTION TL", "TL WIRING",\n  "TL BUSBARRING", "TL QC", "TL FINAL ASSEMBLY", "TL POWDER COATING",\n  "TL FABRICATION", "TL MACHINES"\n];\n\nfunction requireProductionOrdersUser_(payload, allowedRoles) {
   // routeRequest() has already established the authenticated company context.
   // Reuse the central USERS row instead of reading a second USERS sheet here.
   const account = authorizeRole_(payload, allowedRoles || []);
@@ -85,7 +85,7 @@ function postSalesOrderToProduction(payload) {
     const postedAtIndex = index(["PRODUCTION_POSTED_AT"]);
     const postedByIndex = index(["PRODUCTION_POSTED_BY"]);
 
-    if (soIndex < 0) throw new Error("SO_NUMBER column was not found in SALES_ORDERS.");
+    if (soIndex < 0) throw new Error("SO_NUMBER column was not found in SALES_ORDERS.");\n    if ([postIndex, postedAtIndex, postedByIndex].some(function(i) { return i < 0; })) {\n      throw new Error("Production posting columns could not be initialized in SALES_ORDERS.");\n    }
 
     let target = -1;
     for (let i = 1; i < values.length; i++) {
@@ -162,7 +162,7 @@ function postSalesOrderToProduction(payload) {
         const userStatus = String(row[userStatusIndex] || "").trim().toUpperCase();
         const recipientId = String(row[userIdIndex] || "").trim();
         const recipientUsername = String(row[usernameIndex] || "").trim();
-        if (role !== "PRODUCTION" || userStatus !== "ACTIVE" || !recipientId || !recipientUsername) continue;
+        if (PRODUCTION_ORDER_NOTIFICATION_ROLES_.indexOf(role) < 0 || userStatus !== "ACTIVE" || !recipientId || !recipientUsername) continue;
 
         const record = new Array(notificationHeaders.length).fill("");
         record[col("NOTIFICATION_ID")] = Utilities.getUuid();
@@ -242,7 +242,7 @@ function productionOrdersDate_(value) {
 
 function getProductionQueue(payload) {
   try {
-    const user = requireProductionOrdersUser_(payload, ["ADMIN", "PRODUCTION"]);
+    const user = requireProductionOrdersUser_(payload, ["ADMIN", "PRODUCTION", "PRODUCTION STAFF"]);
     const sheet = getSheet(CONFIG.SHEETS.SALES_ORDERS);
     const state = ensureProductionOrderColumns_(sheet);
     const headers = state.headers;
