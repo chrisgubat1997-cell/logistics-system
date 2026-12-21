@@ -186,21 +186,58 @@ function getProductionRoutingAdminData(payload) {
   }catch(e){return {success:false,message:e.message||String(e),items:[]};}
 }
 
-/* TL view: only rows explicitly assigned to the logged-in username and mapped section. */
+/* TL portal: only rows assigned to the logged-in TL and their mapped section.
+ * Performance is calculated from route completion history and the effective RDD.
+ */
 function getProductionTLPortalData(payload) {
-  try{
+  try {
     const user=requireProductionOrdersUser_(payload,["PRODUCTION TL","PRODUCTION"]);
     const tl=productionGetTLAssignment_(user.username);
-    if(!tl||!tl.section)throw new Error("Your Production account has no assigned section. Please contact the Admin.");
-    const sh=productionRoutingSheet_(),v=sh.getDataRange().getValues(),h=productionHeaderMap_(sh),items=[];
-    for(let r=1;r<v.length;r++){
-      const row=v[r];
-      if(String(row[h.REQUIRED]).toUpperCase()!=="TRUE"||String(row[h.ASSIGNED_USERNAME]||"").trim().toLowerCase()!==user.username.toLowerCase()||String(row[h.SECTION]||"").trim().toUpperCase()!==tl.section)continue;
-      items.push({routeId:String(row[h.ROUTE_ID]||""),soItemId:String(row[h.SO_ITEM_ID]||""),soNumber:String(row[h.SO_NUMBER]||""),jobOrder:String(row[h.JO_NUMBER]||""),itemNumber:String(row[h.ITEM_NUMBER]||""),itemName:String(row[h.ITEM_NAME]||""),section:tl.section,status:String(row[h.STATUS]||"NOT STARTED"),startedDate:productionDate_(row[h.STARTED_DATE]),completedDate:productionDate_(row[h.COMPLETED_DATE]),remarks:String(row[h.REMARKS]||""),usesWarehouseStockBox:String(row[h.USES_WAREHOUSE_STOCK_BOX]).toUpperCase()==="TRUE"});
+    if(!tl||!tl.section)throw new Error("Your Production TL account has no assigned section. Please contact the Admin.");
+    const routeSh=productionRoutingSheet_(),rv=routeSh.getDataRange().getValues(),rh=productionHeaderMap_(routeSh);
+    const so=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
+    const it=getSheet(CONFIG.SHEETS.SALES_ORDER_ITEMS).getDataRange().getValues();
+    const sh=so[0].map(v=>String(v||"").trim().toUpperCase()),ih=it[0].map(v=>String(v||"").trim().toUpperCase());
+    const si=n=>sh.indexOf(n),ii=n=>ih.indexOf(n);
+    const soIdx=si("SO_NUMBER"),rddIdx=si("REQUIRED_DELIVERY_DATE"),originalIdx=si("RDD_ORIGINAL_DATE"),adjustedAtIdx=si("RDD_ADJUSTED_AT");
+    const orderBySo={};
+    for(let r=1;r<so.length;r++){
+      const n=String(so[r][soIdx]||"").trim();if(!n)continue;
+      const current=productionDate_(rddIdx>=0?so[r][rddIdx]:"");
+      const original=productionDate_(originalIdx>=0?so[r][originalIdx]:"");
+      const adjusted=!!String(adjustedAtIdx>=0?so[r][adjustedAtIdx]:"").trim();
+      orderBySo[n]={currentRDD:current,originalRDD:original,adjustedRDD:adjusted?current:"",effectiveRDD:adjusted?current:(original||current),rddAdjusted:adjusted};
+    }
+    const itemIdIdx=ii("SO_ITEM_ID")>=0?ii("SO_ITEM_ID"):ii("ITEM_ID"),itemById={};
+    for(let r=1;r<it.length;r++){
+      const id=String(it[r][itemIdIdx]||"").trim();if(!id)continue;
+      itemById[id]={orderedQty:ii("QTY")>=0?Number(it[r][ii("QTY")]||0):0};
+    }
+    const history=productionHistorySheet_("PRODUCTION_COMPLETION_HISTORY",PRODUCTION_COMPLETION_HISTORY_HEADERS_);
+    const hv=history.getDataRange().getValues(),hh=productionHistoryMap_(history),qtyByRoute={},latestByRoute={},activeDays={};
+    for(let r=1;r<hv.length;r++){
+      const row=hv[r],rid=String(row[hh.ROUTE_ID]||"").trim();if(!rid)continue;
+      const qty=Number(row[hh.QTY_DONE]||0),date=productionDate_(row[hh.COMPLETION_DATE]);
+      qtyByRoute[rid]=(qtyByRoute[rid]||0)+qty;
+      if(date){(activeDays[date]||(activeDays[date]=true));latestByRoute[rid]=date;}
+    }
+    const items=[];
+    for(let r=1;r<rv.length;r++){
+      const row=rv[r],username=String(row[rh.ASSIGNED_USERNAME]||"").trim();
+      if(String(row[rh.REQUIRED]).toUpperCase()!=="TRUE"||username.toLowerCase()!==user.username.toLowerCase()||String(row[rh.SECTION]||"").trim().toUpperCase()!==tl.section)continue;
+      const routeId=String(row[rh.ROUTE_ID]||""),soNumber=String(row[rh.SO_NUMBER]||"").trim(),soRDD=orderBySo[soNumber]||{},itemId=String(row[rh.SO_ITEM_ID]||"").trim(),item=itemById[itemId]||{orderedQty:0};
+      const qtyDone=Number(qtyByRoute[routeId]||0),status=String(row[rh.STATUS]||"NOT STARTED"),completedDate=productionDate_(row[rh.COMPLETED_DATE])||latestByRoute[routeId]||"";
+      const isCompleted=status.toUpperCase()==="COMPLETED"||(item.orderedQty>0&&qtyDone>=item.orderedQty);
+      items.push({routeId:routeId,soItemId:itemId,soNumber:soNumber,jobOrder:String(row[rh.JO_NUMBER]||""),itemNumber:String(row[rh.ITEM_NUMBER]||""),itemName:String(row[rh.ITEM_NAME]||""),orderedQty:item.orderedQty,qtyDone:qtyDone,qtyBalance:Math.max(0,item.orderedQty-qtyDone),section:tl.section,status:status,startedDate:productionDate_(row[rh.STARTED_DATE]),completedDate:completedDate,originalRDD:soRDD.originalRDD||"",adjustedRDD:soRDD.adjustedRDD||"",effectiveRDD:soRDD.effectiveRDD||"",rddAdjusted:!!soRDD.rddAdjusted,remarks:String(row[rh.REMARKS]||""),usesWarehouseStockBox:String(row[rh.USES_WAREHOUSE_STOCK_BOX]).toUpperCase()==="TRUE",isCompleted:isCompleted});
     }
     items.sort((a,b)=>String(a.jobOrder).localeCompare(String(b.jobOrder))||String(a.itemName).localeCompare(String(b.itemName)));
-    return {success:true,section:tl.section,fullName:tl.fullName||user.username,items:items,count:items.length};
-  }catch(e){return {success:false,message:e.message||String(e),items:[]};}
+    const completed=items.filter(x=>x.isCompleted);
+    const eligible=completed.filter(x=>x.completedDate&&x.effectiveRDD);
+    const onTime=eligible.filter(x=>x.completedDate<=x.effectiveRDD).length;
+    const totalQtyCompleted=items.reduce((sum,x)=>sum+x.qtyDone,0);
+    const activeProductionDays=Object.keys(activeDays).length;
+    return {success:true,section:tl.section,fullName:tl.fullName||user.username,items:items,count:items.length,metrics:{assignedItems:items.length,totalQtyCompleted:totalQtyCompleted,rddAccuracy:eligible.length?onTime/eligible.length*100:null,rddEligibleCompleted:eligible.length,rddMissingOrIncomplete:completed.length-eligible.length,activeProductionDays:activeProductionDays,productionSpeed:activeProductionDays?totalQtyCompleted/activeProductionDays:0}};
+  }catch(e){return {success:false,message:e.message||String(e),items:[],metrics:{}};}
 }
 
 /* TL can update only the section row assigned to their own account. */
