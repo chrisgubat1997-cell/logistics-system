@@ -1,32 +1,41 @@
 <section class="plant-monitoring" id="plantMonitoringApp">
   <header class="plant-header">
-    <div><span class="plant-eyebrow">PRODUCTION CONTROL</span><h1>Plant Monitoring</h1><p>Track production progress per Sales Order and per item.</p></div>
+    <div><span class="plant-eyebrow">PRODUCTION CONTROL</span><h1>Plant Monitoring</h1><p>All Departments — JO item progress by production section.</p></div>
     <button type="button" class="plant-refresh" id="plantRefresh">↻ Refresh</button>
   </header>
   <div class="plant-toolbar">
-    <div class="plant-mode" role="group" aria-label="Monitoring view">
-      <button type="button" class="active" data-plant-mode="so">Per SO</button>
-      <button type="button" data-plant-mode="item">Per Item</button>
-    </div>
     <label>SO Number<select id="plantFilterSO"><option value="">All Sales Orders</option></select></label>
     <label>JO Number<input id="plantFilterJO" type="search" placeholder="Search JO"></label>
     <label>Item Name<input id="plantFilterItem" type="search" placeholder="Search item"></label>
-    <label>Status<select id="plantFilterStatus"><option value="">All Status</option><option>COMPLETED</option><option>ONGOING</option><option>PENDING</option><option>ON HOLD</option></select></label>
   </div>
-  <div class="plant-cards" id="plantCards"></div>
   <div class="plant-message" id="plantMessage" role="status">Loading production records…</div>
   <section class="plant-panel">
-    <div class="plant-panel-head"><div><h2 id="plantTableTitle">Sales Order Progress</h2><p id="plantCount">0 records</p></div><div class="plant-panel-actions"><button type="button" class="plant-bulk-update" id="plantBulkUpdate" disabled>Update Selected Items <span id="plantSelectedCount">0</span></button><span class="plant-live"><i></i> Live database</span></div></div>
-    <div class="plant-table-wrap"><table class="plant-table"><thead id="plantHead"></thead><tbody id="plantRows"><tr><td>Loading…</td></tr></tbody></table></div>
+    <div class="plant-panel-head"><div><h2 id="plantTableTitle">All Departments — JO Item Monitoring</h2><p id="plantCount">0 records</p></div><span class="plant-live"><i></i> Live database</span></div>
+    <div class="plant-table-wrap"><table class="plant-table pm-department-table"><thead id="plantHead"></thead><tbody id="plantRows"><tr><td>Loading…</td></tr></tbody></table></div>
   </section>
 </section>
-<div class="plant-modal" id="plantProgressModal" hidden>
-  <form class="plant-modal-card" id="plantProgressForm">
-    <button type="button" class="plant-modal-close" id="plantModalClose" aria-label="Close">×</button>
-    <span class="plant-eyebrow">UPDATE PRODUCTION</span><h2 id="plantModalTitle">Item Progress</h2><p id="plantModalMeta"></p>
-    <label class="plant-completion-date">Date Completed <span>Required when adding completed quantity; one date applies to all selected items</span><input id="plantCompletedDate" type="date"></label>
-    <div class="plant-bulk-items" id="plantBulkItems"></div>
-    <p class="plant-validation" id="plantValidation">Total allocated quantity per item must not exceed its ordered quantity.</p>
-    <div class="plant-modal-actions"><button type="button" class="plant-cancel" id="plantModalCancel">Cancel</button><button type="submit" class="plant-save" id="plantSave">Save Progress</button></div>
-  </form>
+<div class="plant-modal pm-history-modal" id="plantHistoryModal" hidden>
+  <section class="plant-modal-card pm-history-card" role="dialog" aria-modal="true" aria-labelledby="pmHistoryTitle">
+    <button type="button" class="plant-modal-close" id="pmHistoryClose" aria-label="Close">×</button>
+    <span class="plant-eyebrow">SECTION DETAILS & AUDIT TRAIL</span>
+    <h2 id="pmHistoryTitle">Production Section</h2><p id="pmHistoryMeta"></p>
+    <div class="pm-history-body" id="pmHistoryBody"><p class="pm-loading">Select a section to view its history.</p></div>
+    <div class="pm-entry-grid">
+      <form id="pmCompletionForm" class="pm-entry-form" hidden>
+        <h3>Add Completion Entry</h3>
+        <label>Qty Done<input id="pmCompletionQty" type="number" min="0.01" step="any" required></label>
+        <label>Completion Date<input id="pmCompletionDate" type="date" required></label>
+        <label>Remarks<textarea id="pmCompletionRemarks" rows="2" maxlength="1000" placeholder="Optional remarks"></textarea></label>
+        <button type="submit" id="pmCompletionSave">Save Completion</button>
+      </form>
+      <form id="pmTransferForm" class="pm-entry-form" hidden>
+        <h3>Transfer to Next Section</h3>
+        <label>Receiving Section<select id="pmTransferTo" required><option value="">Select next section</option></select></label>
+        <label>Qty Transferred<input id="pmTransferQty" type="number" min="0.01" step="any" required></label>
+        <label>Transfer Date<input id="pmTransferDate" type="date" required></label>
+        <label>Remarks<textarea id="pmTransferRemarks" rows="2" maxlength="1000" placeholder="Optional remarks"></textarea></label>
+        <button type="submit" id="pmTransferSave">Record Transfer</button>
+      </form>
+    </div>
+  </section>
 </div>
