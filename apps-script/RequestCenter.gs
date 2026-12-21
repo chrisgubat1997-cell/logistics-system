@@ -33,19 +33,18 @@ function rcDb_(company) {
   return getSpreadsheetHandle_(id);
 }
 
-// Return only operational databases configured for the active global environment.
-// DEMO currently supports GEMCOR only; never let an unavailable GPI database
-// abort a combined Request Center read for an account with BOTH company access.
+// GEMCOR-only operation for the current rollout.
+// Even if a user has BOTH company access, Accounting reads only the
+// GREENMETAL operational database until GREENLIGHT is explicitly enabled.
 function rcAvailableCompanies_(actor) {
   const access = Array.isArray(actor.companyAccess) && actor.companyAccess.length
     ? actor.companyAccess
     : [actor.company];
-  const environment = typeof getDatabaseEnvironment_ === "function"
-    ? String(getDatabaseEnvironment_()).toUpperCase()
-    : "LIVE";
-  return access.map(c => String(c || "").trim().toUpperCase())
-    .filter((c, i, all) => ["GREENMETAL", "GREENLIGHT"].includes(c) && all.indexOf(c) === i)
-    .filter(c => environment !== "DEMO" || c === "GREENMETAL");
+  const normalized = access.map(c => String(c || "").trim().toUpperCase());
+  if (normalized.indexOf("GREENMETAL") < 0 && String(actor.company || "").trim().toUpperCase() !== "GREENMETAL") {
+    throw new Error("Accounting Request Center is currently enabled for GEMCOR / GREENMETAL only.");
+  }
+  return ["GREENMETAL"];
 }
 
 function rcRows_(sheet) {
