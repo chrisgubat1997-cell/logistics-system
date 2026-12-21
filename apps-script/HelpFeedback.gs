@@ -2,6 +2,11 @@
    LOGIS-TECH SYSTEM — HELP & FEEDBACK
    Shared company database with server-side ownership checks.
 ========================================================= */
+const HF_ALLOWED_ROLES_ = [
+  "ADMIN","SALES","LOGISTICS","FINANCE","PAYMENT","PRODUCTION","PRODUCTION STAFF","PRODUCTION TL","ACCOUNTING",
+  "TL WIRING","TL BUSBARRING","TL QC","TL FINAL ASSEMBLY","TL POWDER COATING","TL FABRICATION","TL MACHINES"
+];
+
 const HF_HEADERS_ = [
   "FEEDBACK_ID","REFERENCE_NO","COMPANY","SUBMITTED_BY_USER_ID","SUBMITTED_BY_NAME",
   "SUBMITTED_BY_USERNAME","SUBMITTED_BY_ROLE","DEPARTMENT","FEEDBACK_TYPE","MODULE",
@@ -46,7 +51,7 @@ function hfNextReference_(company, date) {
 }
 
 function helpFeedbackSubmit(payload) {
-  const actor=rcActor_(payload);
+  const actor=rcActor_(payload,HF_ALLOWED_ROLES_);
   const company=rcCompany_(payload.company,actor);
   const type=String(payload.type||"").trim().toUpperCase();
   if (!["ERROR","SUGGESTION","PROCESS"].includes(type)) throw new Error("Select a valid feedback type.");
