@@ -307,7 +307,7 @@ function getProductionQueue(payload) {
 
 function markProductionNotificationsRead(payload) {
   try {
-    const user = requireProductionOrdersUser_(payload, ["ADMIN", "PRODUCTION"]);
+    const user = requireProductionOrdersUser_(payload, ["ADMIN", "PRODUCTION", "PRODUCTION STAFF"]);
     const soSheet = getSheet(CONFIG.SHEETS.SALES_ORDERS);
     const sheet = getProductionNotificationsSheet_(soSheet.getParent());
     const values = sheet.getDataRange().getValues();
