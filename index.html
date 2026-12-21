@@ -132,7 +132,7 @@
     <link rel="stylesheet" href="css/request-center.css?v=20261202-personal-table02">
     <link rel="stylesheet" href="css/about.css?v=20261126-system-overview-raised02">
     <link rel="stylesheet" href="css/jo-register.css?v=20261109-font-small01">
-    <link rel="stylesheet" href="css/plant-monitoring.css?v=20261124-05">
+    <link rel="stylesheet" href="css/plant-monitoring.css?v=20261221-01">
     <link rel="stylesheet" href="css/about-design-system.css?v=20261109-about-reference01">
     <link rel="stylesheet" href="css/gemlight-theme.css?v=20261111-company-colors02">
 
@@ -3667,7 +3667,7 @@ async function loadPlantMonitoringModule() {
         }
     }
     try {
-        await loadScriptOnce('js/plant-monitoring.js?v=20261124-05', 'data-plant-monitoring-js');
+        await loadScriptOnce('js/plant-monitoring.js?v=20261221-01', 'data-plant-monitoring-js');
         if (typeof window.initializePlantMonitoring === 'function') await window.initializePlantMonitoring();
     } catch (error) {
         console.error('Plant Monitoring initialization failed:', error);
