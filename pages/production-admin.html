@@ -1,21 +1,18 @@
 <section class="prod-admin">
   <header class="prod-admin-header">
-    <div><span class="prod-eyebrow">PRODUCTION CONTROL / ADMIN ONLY</span><h1>Production Setup</h1><p>Create Production TL accounts, assign sections, and configure JO item routing.</p></div>
+    <div><span class="prod-eyebrow">PRODUCTION CONTROL / ADMIN ONLY</span><h1>Production Setup</h1><p>Create Production TL accounts and assign each Team Leader to a production section. JO item assignment is handled in the JO Register by Production Staff.</p></div>
     <div class="prod-admin-header-actions">
-      <button type="button" class="prod-preview-button" onclick="showPage('productionTLPreview', this)">Preview TL Interface <span aria-hidden="true">↗</span></button>
+
       <button type="button" class="prod-refresh" id="prodAdminRefresh">Refresh Data</button>
     </div>
   </header>
   <div id="prodAdminNotice" class="prod-notice" role="status"></div>
-  <nav class="prod-tabs" aria-label="Production setup tabs">
-    <button type="button" class="active" data-prod-tab="accounts">TL Accounts & Sections</button>
-    <button type="button" data-prod-tab="routing">JO Section Routing</button>
-  </nav>
+
   <section class="prod-tab-panel active" id="prodAccountsPanel">
     <div class="prod-admin-grid">
       <article class="prod-panel">
         <h2>Create Production TL Account</h2>
-        <p class="prod-muted">Creates a central USERS account with the PRODUCTION role, then assigns its production section.</p>
+        <p class="prod-muted">Creates a central USERS account with the PRODUCTION TL role, then assigns its production section.</p>
         <form id="prodCreateTLForm" class="prod-form">
           <label>Full Name<input id="prodTLFullName" required maxlength="120" placeholder="Team Leader full name"></label>
           <label>Email<input id="prodTLEmail" type="email" required placeholder="name@company.com"></label>
@@ -32,13 +29,6 @@
         <p class="prod-muted">One active section assignment per TL account. Reassigning a TL updates their section.</p>
         <div id="prodTLList" class="prod-tl-list"><div class="prod-empty">Loading TL assignments…</div></div>
       </article>
-    </div>
-  </section>
-  <section class="prod-tab-panel" id="prodRoutingPanel">
-    <div class="prod-panel">
-      <div class="prod-panel-heading"><div><h2>JO Item Production Routing</h2><p class="prod-muted">Only required and assigned sections will appear in the corresponding TL worklist.</p></div><span class="prod-count" id="prodItemCount">0 items</span></div>
-      <div class="prod-filters"><input id="prodItemSearch" type="search" placeholder="Search JO, SO, item or customer…"><select id="prodRouteFilter"><option value="all">All posted JO items</option><option value="configured">Routing configured</option><option value="unconfigured">Not configured</option></select></div>
-      <div id="prodRoutingItems" class="prod-routing-list"><div class="prod-empty">Loading JO items…</div></div>
     </div>
   </section>
 </section>
