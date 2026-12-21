@@ -36,7 +36,7 @@ function productionHistoryRoute_(routeId) {
 }
 function productionHistoryRequireRouteAccess_(user, route, allowNotRequired) {
   if (!route.required && !allowNotRequired) throw new Error("This section is marked Not Required.");
-  if (user.role==="ADMIN") return;
+  if (user.role==="ADMIN" || user.role==="PRODUCTION STAFF") return;
   if (!productionIsTLRole_(user.role)) throw new Error("Your account is view-only for production monitoring.");
   const tl=productionGetTLAssignment_(user.username);
   if (!tl || tl.section!==route.section) {
@@ -83,7 +83,7 @@ function saveProductionCompletionEntry(payload) {
   const lock=LockService.getScriptLock();
   try {
     lock.waitLock(30000);payload=payload||{};
-    const user=authorizeRole_(payload,["ADMIN"].concat(PRODUCTION_TL_ROLE_NAMES_)),route=productionHistoryRoute_(payload.routeId);
+    const user=authorizeRole_(payload,["ADMIN","PRODUCTION STAFF"].concat(PRODUCTION_TL_ROLE_NAMES_)),route=productionHistoryRoute_(payload.routeId);
     productionHistoryRequireRouteAccess_(user,route);
     const qty=Number(payload.qtyDone),date=String(payload.completionDate||"").trim(),remarks=String(payload.remarks||"").trim();
     if(!isFinite(qty)||qty<=0)throw new Error("Enter a completion quantity greater than zero.");
