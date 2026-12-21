@@ -11,7 +11,8 @@
     catch (error) { return {}; }
   }
   function token() { return String(account().sessionToken || account().session_token || "").trim(); }
-  function canManageJO() { const a=account(); const role=String(a.role || a.ROLE || a.accountType || a.account_type || a.type || "").trim().toUpperCase(); return role==="ADMIN" || role==="PRODUCTION"; }
+  function currentRole() { const a=account(); return String(a.role || a.ROLE || a.accountType || a.account_type || a.type || "").trim().toUpperCase(); }
+  function canManageJO() { return ["ADMIN","PRODUCTION","PRODUCTION STAFF"].includes(currentRole()); }
   function safe(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function(c) { return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]; }); }
   function notice(message, kind) { const el=$("joNotice"); if(!el)return;el.textContent=message;el.className="jo-notice show "+(kind||""); }
   async function api(action, data) {
@@ -76,11 +77,50 @@
       const result=await api("getJORegisterData",{});
       orders=Array.isArray(result.salesOrders)?result.salesOrders:[];
       render();
+      await loadStaffAssignments();
       notice(orders.length+" Sales Order"+(orders.length===1?"":"s")+" loaded, including assigned and unassigned JO records.","success");
     }catch(error){
       orders=[];render();notice("Unable to load JO Register: "+error.message,"error");
       if($("joRows"))$("joRows").innerHTML='<tr><td colspan="7" class="jo-empty">Could not load Sales Orders. Check your session and Production account access.</td></tr>';
     }finally{if(refresh){refresh.disabled=false;refresh.textContent="↻ Refresh";}}
+  }
+  let assignmentItems=[], assignmentTLs=[], assignmentSections=[];
+  async function loadStaffAssignments(){
+    const panel=$("joStaffRouting");
+    if(!panel)return;
+    const role=currentRole();
+    if(!["ADMIN","PRODUCTION STAFF"].includes(role)){panel.hidden=true;return;}
+    panel.hidden=false;
+    const host=$("joStaffRoutingList"),note=$("joStaffRoutingNotice");
+    if(note)note.textContent="Loading posted JO item assignments…";
+    try{
+      const data=await api("productionStaffGetAssignmentData",{});
+      assignmentItems=data.items||[];assignmentTLs=data.tlAssignments||[];assignmentSections=data.sections||[];
+      renderStaffAssignments();
+      if(note)note.textContent=assignmentItems.length+" JO item(s) · "+assignmentTLs.length+" active TL assignment(s) available.";
+    }catch(e){if(note)note.textContent="Unable to load item assignments: "+e.message;if(host)host.innerHTML="";}
+  }
+  function renderStaffAssignments(){
+    const host=$("joStaffRoutingList");if(!host)return;
+    if(!assignmentItems.length){host.innerHTML='<div class="jo-staff-empty">No posted JO items found. Post a Sales Order to Production first.</div>';return;}
+    host.innerHTML=assignmentItems.map(item=>{
+      const routes=item.routes||[];
+      const sections=assignmentSections.filter(section=>assignmentTLs.some(t=>t.section===section)||routes.some(r=>r.section===section&&r.required));
+      const sectionHtml=sections.map(section=>{
+        const current=routes.find(r=>r.section===section&&r.required);
+        const options=assignmentTLs.filter(t=>t.section===section).map(t=>'<option value="'+safe(t.username)+'" '+(current&&current.assignedUsername===t.username?'selected':'')+'>'+safe(t.fullName||t.username)+' (@'+safe(t.username)+')</option>').join("");
+        return '<label>'+safe(section)+'<select data-staff-section="'+safe(section)+'"><option value="">Not assigned</option>'+options+'</select></label>';
+      }).join("");
+      return '<article class="jo-staff-item" data-staff-item="'+safe(item.soItemId)+'"><div class="jo-staff-item-head"><div><strong>'+safe(item.jobOrder||"JO not set")+' · Item '+safe(item.itemNumber||"—")+' — '+safe(item.itemName)+'</strong><small>'+safe(item.soNumber)+' · '+safe(item.clientName)+' · Ordered Qty '+safe(item.orderedQty)+'</small></div></div>'+(sectionHtml?'<div class="jo-staff-section-grid">'+sectionHtml+'</div>':'<div class="jo-staff-empty">No active TL accounts are configured for any section. Ask Admin to create TL accounts and assign their sections in Production Setup.</div>')+'<div class="jo-staff-item-foot"><button type="button" class="jo-staff-save" data-staff-save '+(!sections.length?'disabled':'')+'>Save TL Assignment</button></div></article>';
+    }).join("");
+  }
+  async function saveStaffAssignment(card){
+    const item=assignmentItems.find(x=>x.soItemId===card.dataset.staffItem);if(!item)return;
+    const assignments=Array.from(card.querySelectorAll("[data-staff-section]")).filter(s=>s.value).map(s=>({section:s.dataset.staffSection,username:s.value}));
+    const btn=card.querySelector("[data-staff-save]");btn.disabled=true;btn.textContent="SAVING…";
+    try{await api("productionStaffAssignItem",{soItemId:item.soItemId,jobOrder:item.jobOrder||"",assignments:assignments});notice("TL assignment saved for "+(item.jobOrder||item.soNumber)+".","success");await loadStaffAssignments();}
+    catch(e){notice("Assignment not saved: "+e.message,"error");}
+    finally{if(btn){btn.disabled=false;btn.textContent="Save TL Assignment";}}
   }
   let activeOrder = null;
   function openActionModal(soNumber, button) {
@@ -143,6 +183,8 @@
       const actionModal=$("joActionModal");
       if(actionModal&&actionModal.parentElement!==document.body)document.body.appendChild(actionModal);
       if($("joRefreshBtn"))$("joRefreshBtn").addEventListener("click",load);
+      if($("joStaffRoutingRefresh"))$("joStaffRoutingRefresh").addEventListener("click",loadStaffAssignments);
+      if($("joStaffRoutingList"))$("joStaffRoutingList").addEventListener("click",function(event){const b=event.target.closest("[data-staff-save]");if(b){const card=b.closest("[data-staff-item]");if(card)saveStaffAssignment(card);}});
       if($("joSearch"))$("joSearch").addEventListener("input",render);
       if($("joStatusFilter"))$("joStatusFilter").addEventListener("change",function(){selectedCard="all";syncCards();render();});
       if($("joAdjustmentFilter"))$("joAdjustmentFilter").addEventListener("change",function(){selectedCard="all";syncCards();render();});
