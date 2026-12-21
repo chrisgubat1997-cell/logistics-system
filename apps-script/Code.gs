@@ -299,6 +299,21 @@ case "deleteFleetRecord":
        SALES ORDER
     ===================================================== */
 
+    case "productionSaveTLSection":
+      return productionSaveTLSection(payload);
+
+    case "productionSaveItemRouting":
+      return productionSaveItemRouting(payload);
+
+    case "getProductionRoutingAdminData":
+      return getProductionRoutingAdminData(payload);
+
+    case "getProductionTLPortalData":
+      return getProductionTLPortalData(payload);
+
+    case "productionUpdateTLItem":
+      return productionUpdateTLItem(payload);
+
     case "getJORegisterData":
       return getJORegisterData(payload);
 
