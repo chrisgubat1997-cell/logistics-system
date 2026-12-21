@@ -450,6 +450,10 @@
             <div id="plantMonitoringModule"></div>
         </div>
 
+        <div id="productionAdmin" class="page">
+            <div id="productionAdminModule"></div>
+        </div>
+
         <!-- =================================================
              DELIVERY MODULE
         ================================================== -->
@@ -1314,6 +1318,13 @@
 
             </div>
 
+            <div id="adminProductionSetupAction" style="display:none; margin-top:12px;">
+                <button type="button" class="login-btn" onclick="showPage('productionAdmin', this)" style="display:inline-flex; align-items:center; justify-content:center; width:auto; min-width:220px; padding:12px 20px;">
+                    PRODUCTION SETUP / TL ACCOUNTS
+                </button>
+                <p style="margin:8px 0 0; color:var(--text-secondary, #64748b); font-size:12px;">Administrator access only — create TL accounts and assign JO sections.</p>
+            </div>
+
             <div id="adminCreateAccountAction" style="display:none; margin-top:18px;">
                 <a href="signup.html" class="login-btn" style="display:inline-flex; align-items:center; justify-content:center; text-decoration:none; width:auto; min-width:190px; padding:12px 20px;">
                     + CREATE USER ACCOUNT
@@ -1437,6 +1448,7 @@ function showPage(pageId, button) {
         soMonitoring: '#16865b',
         joRegister: '#7c3aed',
         plantMonitoring: '#16865b',
+        productionAdmin: '#16865b',
         delivery: '#0891b2',
         fleetAnalytics: '#0d9488',
         fleetDataEntry: '#0f766e',
@@ -1528,6 +1540,10 @@ function showPage(pageId, button) {
 
     if (pageId === 'plantMonitoring') {
         loadPlantMonitoringModule();
+    }
+
+    if (pageId === 'productionAdmin') {
+        loadProductionAdminModule();
     }
 
     /* =====================================================
@@ -1679,6 +1695,29 @@ async function loadAutosweepModule() {
  if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-soa-liquidation-a4-02',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
  await loadScriptOnce('js/autosweep.js?v=20261215-role-preview-01','data-autosweep-js');
  if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
+}
+
+async function loadProductionAdminModule() {
+    const container = document.getElementById('productionAdminModule');
+    if (!container) return;
+    if (!container.dataset.loaded) {
+        try {
+            const response = await fetch('pages/production-admin.html?v=20261221-production-admin01', { cache: 'no-store' });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            container.innerHTML = await response.text();
+            container.dataset.loaded = 'true';
+        } catch (error) {
+            container.innerHTML = '<div class="jo-access-denied"><h2>Unable to load Production Setup</h2><p>' + String(error.message || error) + '</p></div>';
+            return;
+        }
+    }
+    try {
+        await loadScriptOnce('js/production-admin.js?v=20261221-production-admin01', 'data-production-admin-js');
+        if (typeof window.initializeProductionAdmin === 'function') await window.initializeProductionAdmin();
+    } catch (error) {
+        console.error('Production Setup initialization failed:', error);
+        container.insertAdjacentHTML('afterbegin', '<div class="jo-access-denied">Unable to initialize Production Setup.</div>');
+    }
 }
 
 /* =========================================================
@@ -3763,6 +3802,9 @@ function loadUserAccount() {
     const currentRole = actualRole === 'ADMIN' && typeof window.logitechGetEffectiveRole === 'function'
         ? window.logitechGetEffectiveRole()
         : actualRole;
+    const adminProductionSetupAction = document.getElementById('adminProductionSetupAction');
+    if (adminProductionSetupAction) adminProductionSetupAction.style.display = currentRole === 'ADMIN' ? 'block' : 'none';
+
     const adminCreateAction = document.getElementById('adminCreateAccountAction');
     if (adminCreateAction) {
         adminCreateAction.style.display = currentRole === 'ADMIN' ? 'block' : 'none';
