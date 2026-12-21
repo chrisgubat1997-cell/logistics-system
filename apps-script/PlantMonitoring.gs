@@ -209,7 +209,7 @@ function appendPlantCompletionMovement_(item,payload,user,previousCompleted,newC
 }
 function getProductionAccuracyDashboard(payload){
   try{
-    authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION","TL WIRING","TL BUSBARRING","TL QC","TL FINAL ASSEMBLY","TL POWDER COATING","TL FABRICATION","TL MACHINES","SALES","LOGISTICS","FINANCE","PAYMENT"]);
+    authorizeRole_(payload,["ADMIN","PRODUCTION STAFF","PRODUCTION TL","PRODUCTION","TL WIRING","TL BUSBARRING","TL QC","TL FINAL ASSEMBLY","TL POWDER COATING","TL FABRICATION","TL MACHINES","SALES","LOGISTICS","FINANCE","PAYMENT"]);
     payload=payload||{};const tz=Session.getScriptTimeZone(),now=new Date();
     const year=Number(payload.year)||Number(Utilities.formatDate(now,tz,"yyyy")),month=Number(payload.month)||Number(Utilities.formatDate(now,tz,"M"));
     if(month<1||month>12||year<2000||year>2100)throw new Error("Invalid production report month.");
@@ -284,7 +284,7 @@ function savePlantItemProgress(payload) {
   try {
     lock.waitLock(30000);
     payload=payload||{};
-    const user=requireProductionOrdersUser_(payload,["ADMIN","PRODUCTION"]);
+    const user=requireProductionOrdersUser_(payload,["ADMIN","PRODUCTION STAFF","PRODUCTION"]);
     const id=String(payload.soItemId||"").trim();
     if(!id) throw new Error("Missing Sales Order item reference.");
     const completed=Number(payload.completedQty), ongoing=Number(payload.ongoingQty), hold=Number(payload.onHoldQty);
