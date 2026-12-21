@@ -50,6 +50,12 @@ function productionStaffAssignItem(payload) {
     if(!id)throw new Error("Select a JO item.");
     if(!assignments.length)throw new Error("Assign the item to at least one Production TL.");
     const item=productionGetItemContext_(id);
+    const soValues=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
+    const soHeaders=soValues[0].map(v=>String(v||"").trim().toUpperCase());
+    const soNumberIndex=soHeaders.indexOf("SO_NUMBER"),postIndex=soHeaders.indexOf("POSTED_TO_PRODUCTION"),joIndex=soHeaders.indexOf("JOB_ORDER")>=0?soHeaders.indexOf("JOB_ORDER"):soHeaders.indexOf("JO");
+    let actualJO="";let postedFound=false;
+    for(let r=1;r<soValues.length;r++)if(String(soValues[r][soNumberIndex]||"").trim()===item.soNumber){postedFound=postIndex<0||plantIsPostedToProduction_(soValues[r][postIndex]);actualJO=joIndex>=0?String(soValues[r][joIndex]||""):"";break;}
+    if(!postedFound)throw new Error("Only JO items from Sales Orders posted to Production can be assigned.");
     const sh=productionRoutingSheet_(),values=sh.getDataRange().getValues(),h=productionHeaderMap_(sh);
     const now=new Date(),seen={};
     assignments.forEach(a=>{
@@ -64,7 +70,7 @@ function productionStaffAssignItem(payload) {
         if(String(values[r][h.SO_ITEM_ID]||"").trim()===id&&String(values[r][h.SECTION]||"").trim().toUpperCase()===section){rowNo=r+1;break;}
       }
       if(rowNo<0){
-        const obj={ROUTE_ID:Utilities.getUuid(),SO_ITEM_ID:id,SO_NUMBER:item.soNumber,JO_NUMBER:String(payload.jobOrder||""),ITEM_NUMBER:item.itemNumber,ITEM_NAME:item.itemName,SECTION:section,REQUIRED:true,ASSIGNED_USERNAME:username,STATUS:"NOT STARTED",STARTED_DATE:"",COMPLETED_DATE:"",REMARKS:"",UPDATED_AT:now,UPDATED_BY:user.username,CREATED_AT:now,CREATED_BY:user.username,USES_WAREHOUSE_STOCK_BOX:false};
+        const obj={ROUTE_ID:Utilities.getUuid(),SO_ITEM_ID:id,SO_NUMBER:item.soNumber,JO_NUMBER:actualJO,ITEM_NUMBER:item.itemNumber,ITEM_NAME:item.itemName,SECTION:section,REQUIRED:true,ASSIGNED_USERNAME:username,STATUS:"NOT STARTED",STARTED_DATE:"",COMPLETED_DATE:"",REMARKS:"",UPDATED_AT:now,UPDATED_BY:user.username,CREATED_AT:now,CREATED_BY:user.username,USES_WAREHOUSE_STOCK_BOX:false};
         sh.appendRow(PRODUCTION_ROUTE_HEADERS_.map(k=>obj[k]===undefined?"":obj[k]));
       } else {
         sh.getRange(rowNo,h.REQUIRED+1).setValue(true);
