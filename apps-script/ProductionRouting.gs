@@ -219,7 +219,7 @@ function getProductionTLPortalData(payload) {
       const row=hv[r],rid=String(row[hh.ROUTE_ID]||"").trim();if(!rid)continue;
       const qty=Number(row[hh.QTY_DONE]||0),date=productionDate_(row[hh.COMPLETION_DATE]);
       qtyByRoute[rid]=(qtyByRoute[rid]||0)+qty;
-      if(date){(activeDays[date]||(activeDays[date]=true));latestByRoute[rid]=date;}
+      if(date){(datesByRoute[rid]||(datesByRoute[rid]={}))[date]=true;latestByRoute[rid]=date;}
     }
     const items=[];
     for(let r=1;r<rv.length;r++){
