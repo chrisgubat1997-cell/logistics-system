@@ -21,6 +21,11 @@
     <h2 id="pmHistoryTitle">Production Section</h2><p id="pmHistoryMeta"></p>
     <div class="pm-history-body" id="pmHistoryBody"><p class="pm-loading">Select a section to view its history.</p></div>
     <div class="pm-entry-grid">
+      <section id="pmSkipArea" class="pm-entry-form" hidden>
+        <h3>Section Decision</h3>
+        <p>If this item will not pass through your section, mark it Not Required and provide a reason.</p>
+        <button type="button" id="pmSkipItem" class="pm-skip-button">Not Required / Skip This Item</button>
+      </section>
       <form id="pmCompletionForm" class="pm-entry-form" hidden>
         <h3>Add Completion Entry</h3>
         <label>Qty Done<input id="pmCompletionQty" type="number" min="0.01" step="any" required></label>
