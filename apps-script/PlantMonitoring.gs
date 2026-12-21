@@ -196,7 +196,7 @@ function appendPlantCompletionMovement_(item,payload,user,previousCompleted,newC
 }
 function getProductionAccuracyDashboard(payload){
   try{
-    authorizeRole_(payload,["ADMIN","PRODUCTION","SALES","LOGISTICS","FINANCE","PAYMENT"]);
+    authorizeRole_(payload,["ADMIN","PRODUCTION TL","PRODUCTION","SALES","LOGISTICS","FINANCE","PAYMENT"]);
     payload=payload||{};const tz=Session.getScriptTimeZone(),now=new Date();
     const year=Number(payload.year)||Number(Utilities.formatDate(now,tz,"yyyy")),month=Number(payload.month)||Number(Utilities.formatDate(now,tz,"M"));
     if(month<1||month>12||year<2000||year>2100)throw new Error("Invalid production report month.");
