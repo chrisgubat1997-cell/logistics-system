@@ -73,7 +73,7 @@ function getProductionDepartmentMonitoringData(payload) {
     }
     const transfers=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),tv=transfers.getDataRange().getValues(),th=productionHistoryMap_(transfers),transferRows=[];
     for(let r=1;r<tv.length;r++){const z=tv[r];transferRows.push({transferId:String(z[th.TRANSFER_ID]||""),routeId:String(z[th.ROUTE_ID]||""),soItemId:String(z[th.SO_ITEM_ID]||""),fromSection:String(z[th.FROM_SECTION]||""),toSection:String(z[th.TO_SECTION]||""),qty:Number(z[th.QTY_TRANSFERRED]||0),date:productionDate_(z[th.TRANSFER_DATE]),remarks:String(z[th.REMARKS]||""),recordedBy:String(z[th.RECORDED_BY]||""),receivedBy:String(z[th.RECEIVED_BY]||""),receivedDate:productionDate_(z[th.RECEIVED_DATE])});}
-    out.forEach(item=>{const finalRoute=item.routes.find(rt=>rt.section==="LOGISTICS"&&rt.required)||item.routes.find(rt=>rt.section==="FINAL ASSEMBLY"&&rt.required);item.qtyDone=finalRoute?finalRoute.qtyDone:Math.min(item.orderedQty,...item.routes.filter(rt=>rt.required).map(rt=>rt.qtyDone));});
+    out.forEach(item=>{const required=item.routes.filter(rt=>rt.required);item.qtyDone=required.length?Math.min(item.orderedQty,...required.map(rt=>rt.qtyDone)):0;});
     return {success:true,items:out,sections:PRODUCTION_SECTIONS_,transfers:transferRows,authorizedUser:user.username,role:user.role};
   } catch(e) {return {success:false,message:e.message||String(e),items:[],transfers:[]};}
 }
@@ -112,6 +112,11 @@ function saveProductionTransferEntry(payload) {
     if(!to||to===route.section)throw new Error("Select a different valid receiving section.");
     if(!isFinite(qty)||qty<=0)throw new Error("Enter a transfer quantity greater than zero.");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Select a valid transfer date.");
+    const routeSh=productionRoutingSheet_(),routeValues=routeSh.getDataRange().getValues(),routeHeaders=productionHeaderMap_(routeSh);let targetRoute=null;
+    for(let r=1;r<routeValues.length;r++)if(String(routeValues[r][routeHeaders.SO_ITEM_ID]||"").trim()===route.soItemId&&String(routeValues[r][routeHeaders.SECTION]||"").trim().toUpperCase()===to&&String(routeValues[r][routeHeaders.REQUIRED]).toUpperCase()==="TRUE"){targetRoute={row:r+1,username:String(routeValues[r][routeHeaders.ASSIGNED_USERNAME]||"")};break;}
+    if(!targetRoute)throw new Error("The receiving section is not included in this item’s required production routing.");
+    const alreadyTransferred=productionHistoryTransferredQty_(route.routeId);
+    if(alreadyTransferred+qty>productionHistoryRouteQty_(route.routeId))throw new Error("Transferred quantity cannot exceed the completed quantity recorded for this section.");
     const toTl=productionGetTLAssignment_(String(payload.receivedByUsername||"").trim());
     if(payload.receivedByUsername&&(!toTl||toTl.section!==to))throw new Error("The receiving TL is not assigned to "+to+".");
     const sh=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),data={TRANSFER_ID:Utilities.getUuid(),ROUTE_ID:route.routeId,SO_ITEM_ID:route.soItemId,JO_NUMBER:route.jobOrder,SO_NUMBER:route.soNumber,ITEM_NAME:route.itemName,FROM_SECTION:route.section,TO_SECTION:to,QTY_TRANSFERRED:qty,TRANSFER_DATE:date,REMARKS:remarks,RECORDED_BY:user.username,RECEIVED_BY:"",RECEIVED_DATE:"",CREATED_AT:new Date()};
@@ -119,6 +124,7 @@ function saveProductionTransferEntry(payload) {
     return {success:true,message:"Transfer recorded. Awaiting receiving section confirmation.",transferId:data.TRANSFER_ID};
   } catch(e) {return {success:false,message:e.message||String(e)};} finally {try{lock.releaseLock();}catch(ignore){}}
 }
+function productionHistoryTransferredQty_(routeId) { const sh=productionHistorySheet_("PRODUCTION_TRANSFER_HISTORY",PRODUCTION_TRANSFER_HISTORY_HEADERS_),v=sh.getDataRange().getValues(),h=productionHistoryMap_(sh);let total=0;for(let r=1;r<v.length;r++)if(String(v[r][h.ROUTE_ID]||"")===String(routeId))total+=Number(v[r][h.QTY_TRANSFERRED]||0);return total; }
 function confirmProductionTransferReceived(payload) {
   const lock=LockService.getScriptLock();
   try {
