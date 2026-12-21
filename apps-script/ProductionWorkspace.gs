@@ -53,6 +53,7 @@ function productionStaffAssignItem(payload) {
     const soValues=getSheet(CONFIG.SHEETS.SALES_ORDERS).getDataRange().getValues();
     const soHeaders=soValues[0].map(v=>String(v||"").trim().toUpperCase());
     const soNumberIndex=soHeaders.indexOf("SO_NUMBER"),postIndex=soHeaders.indexOf("POSTED_TO_PRODUCTION"),joIndex=soHeaders.indexOf("JOB_ORDER")>=0?soHeaders.indexOf("JOB_ORDER"):soHeaders.indexOf("JO");
+    if(soNumberIndex<0)throw new Error("SALES_ORDERS is missing its SO_NUMBER column.");
     let actualJO="";let postedFound=false;
     for(let r=1;r<soValues.length;r++)if(String(soValues[r][soNumberIndex]||"").trim()===item.soNumber){postedFound=postIndex<0||plantIsPostedToProduction_(soValues[r][postIndex]);actualJO=joIndex>=0?String(soValues[r][joIndex]||""):"";break;}
     if(!postedFound)throw new Error("Only JO items from Sales Orders posted to Production can be assigned.");
