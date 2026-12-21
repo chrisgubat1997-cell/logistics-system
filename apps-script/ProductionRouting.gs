@@ -214,7 +214,7 @@ function getProductionTLPortalData(payload) {
       itemById[id]={orderedQty:ii("QTY")>=0?Number(it[r][ii("QTY")]||0):0};
     }
     const history=productionHistorySheet_("PRODUCTION_COMPLETION_HISTORY",PRODUCTION_COMPLETION_HISTORY_HEADERS_);
-    const hv=history.getDataRange().getValues(),hh=productionHistoryMap_(history),qtyByRoute={},latestByRoute={},activeDays={};
+    const hv=history.getDataRange().getValues(),hh=productionHistoryMap_(history),qtyByRoute={},latestByRoute={},datesByRoute={};
     for(let r=1;r<hv.length;r++){
       const row=hv[r],rid=String(row[hh.ROUTE_ID]||"").trim();if(!rid)continue;
       const qty=Number(row[hh.QTY_DONE]||0),date=productionDate_(row[hh.COMPLETION_DATE]);
@@ -235,7 +235,8 @@ function getProductionTLPortalData(payload) {
     const eligible=completed.filter(x=>x.completedDate&&x.effectiveRDD);
     const onTime=eligible.filter(x=>x.completedDate<=x.effectiveRDD).length;
     const totalQtyCompleted=items.reduce((sum,x)=>sum+x.qtyDone,0);
-    const activeProductionDays=Object.keys(activeDays).length;
+    const activeDates={};items.forEach(x=>Object.keys(datesByRoute[x.routeId]||{}).forEach(date=>{activeDates[date]=true;}));
+    const activeProductionDays=Object.keys(activeDates).length;
     return {success:true,section:tl.section,fullName:tl.fullName||user.username,items:items,count:items.length,metrics:{assignedItems:items.length,totalQtyCompleted:totalQtyCompleted,rddAccuracy:eligible.length?onTime/eligible.length*100:null,rddEligibleCompleted:eligible.length,rddMissingOrIncomplete:completed.length-eligible.length,activeProductionDays:activeProductionDays,productionSpeed:activeProductionDays?totalQtyCompleted/activeProductionDays:0}};
   }catch(e){return {success:false,message:e.message||String(e),items:[],metrics:{}};}
 }
