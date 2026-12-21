@@ -21,7 +21,7 @@
         fleetAnalytics: ["ADMIN", "LOGISTICS"],
         fleetDataEntry: ["ADMIN", "LOGISTICS"],
         revolvingFund: ["ADMIN", "LOGISTICS"],
-        plantMonitoring: ["ADMIN", "PRODUCTION"]
+        plantMonitoring: ["ADMIN", "PRODUCTION", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "ACCOUNTING"]
     };
 
     const ROOTS = [
