@@ -89,7 +89,8 @@
         reports: "Reports",
         settings: "Settings",
         about: "About LOGIS-TECH",
-        helpFeedback: "Help & Feedback"
+        helpFeedback: "Help & Feedback",
+        productionTLPreview: "My JO Items"
     };
 
     function svgIcon(name) {
@@ -238,6 +239,8 @@
         ["dashboard", "messages"].forEach(function (page) {
             if (byPage[page]) fragment.appendChild(byPage[page]);
         });
+        byPage.productionTLPreview = createMenuButton("productionTLPreview", LABELS.productionTLPreview, "plantMonitoring");
+        fragment.appendChild(byPage.productionTLPreview);
 
         GROUPS.forEach(function (definition) {
             // Ensure Plant Monitoring exists before collecting Production children.
