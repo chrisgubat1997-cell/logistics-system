@@ -101,7 +101,7 @@
       try{if(opening)localStorage.setItem("logitechSidebarOpenGroup","hr");}catch(e){}
     });
     group.append(toggle,items);
-    const reports=menu.querySelector('.menu-btn[onclick*="showPage(\'reports\'"]');
+    const reports=Array.from(menu.querySelectorAll(".menu-btn")).find(b=>(b.getAttribute("onclick")||"").includes("showPage('reports'"));
     if(reports)menu.insertBefore(group,reports);else menu.appendChild(group);
     document.addEventListener("click",event=>{
       const btn=event.target.closest("[data-hr-goto],[data-hr-notice]");if(!btn)return;
