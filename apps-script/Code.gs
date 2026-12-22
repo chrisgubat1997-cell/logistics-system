@@ -530,6 +530,22 @@ case "createPayment":
 
 
     /* =====================================================
+       TRANSACTION DRAFTS
+    ===================================================== */
+
+    case "saveTransactionDraft":
+      return saveTransactionDraft(payload);
+
+    case "getTransactionDrafts":
+      return getTransactionDrafts(payload);
+
+    case "getTransactionDraft":
+      return getTransactionDraft(payload);
+
+    case "deleteTransactionDraft":
+      return deleteTransactionDraft(payload);
+
+    /* =====================================================
        REQUEST CENTER
     ===================================================== */
 
