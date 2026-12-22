@@ -86,6 +86,7 @@ function saveTransactionDraft(payload) {
     const draftName = String(payload.draftName || moduleName.replace(/_/g, " ") + " Draft").trim().slice(0, 160);
     if (draftId) {
       const existing = transactionDraftOwned_(payload, actor, draftId);
+      if (String(existing.MODULE) !== moduleName) throw new Error("This draft belongs to another module and cannot be overwritten here.");
       const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
       const values = headers.map(header => {
         const key = String(header || "").trim();
