@@ -69,20 +69,39 @@
     }).join("");
     $("joCount").textContent=list.length+" of "+orders.length+" Sales Order"+(orders.length===1?"":"s");
   }
-  async function load() {
-    const refresh=$("joRefreshBtn");if(refresh){refresh.disabled=true;refresh.textContent="Loading…";}
-    if($("joRows"))$("joRows").innerHTML='<tr><td colspan="7" class="jo-empty">Loading Sales Orders…</td></tr>';
-    notice("Loading Sales Orders from the database…","");
-    try{
-      const result=await api("getJORegisterData",{});
-      orders=Array.isArray(result.salesOrders)?result.salesOrders:[];
-      render();
-
-      notice(orders.length+" Sales Order"+(orders.length===1?"":"s")+" loaded, including assigned and unassigned JO records.","success");
-    }catch(error){
-      orders=[];render();notice("Unable to load JO Register: "+error.message,"error");
-      if($("joRows"))$("joRows").innerHTML='<tr><td colspan="7" class="jo-empty">Could not load Sales Orders. Check your session and Production account access.</td></tr>';
-    }finally{if(refresh){refresh.disabled=false;refresh.textContent="↻ Refresh";}}
+  const DATA_CACHE_TTL = 30000;
+  let lastLoadedAt = 0;
+  let loadPromise = null;
+  async function load(options) {
+    options = options || {};
+    if (loadPromise) return loadPromise;
+    const hasCachedRows = lastLoadedAt > 0;
+    const refresh=$("joRefreshBtn");
+    if(refresh){refresh.disabled=true;refresh.textContent="Loading…";}
+    if(!hasCachedRows && $("joRows"))$("joRows").innerHTML='<tr><td colspan="7" class="jo-empty">Loading Sales Orders…</td></tr>';
+    if(!hasCachedRows) notice("Loading Sales Orders from the database…","");
+    else if(!options.silent) notice("Refreshing Sales Orders…","");
+    loadPromise = (async function(){
+      try{
+        const result=await api("getJORegisterData",{});
+        orders=Array.isArray(result.salesOrders)?result.salesOrders:[];
+        lastLoadedAt=Date.now();
+        render();
+        notice(orders.length+" Sales Order"+(orders.length===1?"":"s")+" loaded, including assigned and unassigned JO records.","success");
+      }catch(error){
+        if(!hasCachedRows){
+          orders=[];render();
+          if($("joRows"))$("joRows").innerHTML='<tr><td colspan="7" class="jo-empty">Could not load Sales Orders. Check your session and Production account access.</td></tr>';
+          notice("Unable to load JO Register: "+error.message,"error");
+        } else {
+          notice("Showing previously loaded records. Refresh failed: "+error.message,"error");
+        }
+      }finally{
+        loadPromise=null;
+        if(refresh){refresh.disabled=false;refresh.textContent="↻ Refresh";}
+      }
+    })();
+    return loadPromise;
   }
   let assignmentItems=[], assignmentTLs=[], assignmentSections=[];
   async function loadStaffAssignments(){
@@ -200,7 +219,11 @@
       if($("joActionModal"))$("joActionModal").addEventListener("click",function(event){if(event.target===$("joActionModal"))closeActionModal();});
       document.addEventListener("keydown",function(event){if(event.key==="Escape"&&$("joActionModal")&&!$("joActionModal").hidden)closeActionModal();});
     }
-    await load();
+    if (lastLoadedAt && Date.now() - lastLoadedAt < DATA_CACHE_TTL) {
+      render();
+      return;
+    }
+    await load({silent: orders.length > 0});
   }
   window.initializeJORegister=initialize;
 })();
