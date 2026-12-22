@@ -219,7 +219,7 @@ async function initializeCreateSO() {
     setupCreateSOFileSection();
 
     calculateSOTotals();
-
+    if (window.LogisTechDrafts) window.LogisTechDrafts.mount({module:"SALES_ORDER",api:createSOAPI,root:document.querySelector(".create-so-container")});
 }
 
 // Expose initializer for the in-app modal, loaded after DOMContentLoaded.
