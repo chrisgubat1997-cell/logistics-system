@@ -82,8 +82,10 @@ function getSalesOrders(payload) {
       const hasDeliveredQty = deliveredQty > 0;
       let status = originalStatus || "ACTIVE";
 
-      if (deliveryComplete && paymentBalance <= 0.005) status = "COMPLETED";
-      else if (deliveryComplete) status = "DELIVERED";
+      // Delivery completion is independent of collection/payment completion.
+      // Keep the operational SO status as DELIVERED once all ordered quantities
+      // have been delivered; payment balance remains available as a separate field.
+      if (deliveryComplete) status = "DELIVERED";
       else if (hasDeliveredQty) status = "PARTIAL";
 
       return Object.assign({}, so, {
