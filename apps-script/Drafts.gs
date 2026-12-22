@@ -16,7 +16,7 @@ const TRANSACTION_DRAFT_HEADERS_ = [
 
 function transactionDraftActor_(payload) {
   return authorizeRole_(payload, [
-    "ADMIN", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "ACCOUNTING"
+    "ADMIN", "SALES", "LOGISTICS", "FINANCE", "PAYMENT", "PRODUCTION", "ACCOUNTING"
   ]);
 }
 
