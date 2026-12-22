@@ -10,7 +10,10 @@
     DELIVERY: "Delivery",
     INVOICE: "Invoice",
     PAYMENT: "Payment",
-    REQUEST_CENTER: "Request Center"
+    REQUEST_CENTER_RFP: "Request for Payment Request",
+    REQUEST_CENTER_REIMBURSEMENT: "Reimbursement Request",
+    REQUEST_CENTER_PAYMENT_REQUEST: "Supplier Payment Request",
+    REQUEST_CENTER_CASH_ADVANCE: "Cash Advance Request"
   };
 
   function controlList(root) {
