@@ -66,9 +66,31 @@
     }
     return { header: header, rows: rows };
   }
-  function exportTable(table) {
-    if (!window.XLSX || !window.XLSX.utils || !window.XLSX.writeFile) {
-      window.alert("Hindi pa available ang Excel export. Pakisubukan ulit pagkatapos mag-load ang page.");
+  let xlsxLoadPromise = null;
+  function ensureXLSX() {
+    if (window.XLSX && window.XLSX.utils && window.XLSX.writeFile) return Promise.resolve(window.XLSX);
+    if (xlsxLoadPromise) return xlsxLoadPromise;
+    xlsxLoadPromise = new Promise(function (resolve, reject) {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+      script.async = true;
+      script.onload = function () {
+        if (window.XLSX && window.XLSX.utils && window.XLSX.writeFile) resolve(window.XLSX);
+        else reject(new Error("Excel library loaded but is unavailable."));
+      };
+      script.onerror = function () {
+        xlsxLoadPromise = null;
+        reject(new Error("Unable to load the Excel export library."));
+      };
+      document.head.appendChild(script);
+    });
+    return xlsxLoadPromise;
+  }
+  async function exportTable(table) {
+    try {
+      await ensureXLSX();
+    } catch (error) {
+      window.alert("Hindi ma-load ang Excel export. Pakisubukan ulit kapag stable ang internet.");
       return;
     }
     const data = collectTableData(table);
@@ -106,7 +128,10 @@
     button.setAttribute("aria-label", "Export visible table rows to Excel");
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="excel-sheet" d="M5 3.5h9l5 5V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path class="excel-fold" d="M14 3.5v5h5"/><path class="excel-grid" d="M13 11h4M13 14h4M13 17h4"/><path class="excel-x" d="m6.4 11 4.2 6m0-6-4.2 6"/></svg>';
     button.addEventListener("click", function (event) {
-      event.preventDefault(); event.stopPropagation(); exportTable(table);
+      event.preventDefault();
+      event.stopPropagation();
+      button.disabled = true;
+      Promise.resolve(exportTable(table)).finally(function () { button.disabled = false; });
     });
     toolbar.appendChild(button);
     table.parentNode.insertBefore(toolbar, table);
