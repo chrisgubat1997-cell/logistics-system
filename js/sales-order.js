@@ -1102,7 +1102,10 @@ async function loadSOList(
             const indexed = getSOSearchIndex(so);
             const matchesSummary = soSummaryFilter !== "without-jo" || !indexed.jobOrder;
             const matchesSearch = !search || indexed.searchText.includes(search);
-            const matchesStatus = !status || indexed.status === status;
+            const matchesStatus = !status ||
+                (status === "completed"
+                    ? (indexed.status === "delivered" || indexed.status === "completed" || indexed.status === "closed")
+                    : indexed.status === status);
             const matchesPayment = !payment || indexed.payment === payment;
             return matchesSearch && matchesStatus && matchesPayment && matchesSummary;
         }).sort(function (a, b) {
@@ -1171,6 +1174,7 @@ async function loadSOList(
 
 
                 if (
+                    status === "DELIVERED" ||
                     status === "COMPLETED" ||
                     status === "CLOSED"
                 ) {
