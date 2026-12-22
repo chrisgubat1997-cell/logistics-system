@@ -1713,7 +1713,7 @@ if (
 
 async function loadAutosweepModule() {
  const container=document.getElementById('autosweepModule'); if(!container)return;
- if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-soa-liquidation-a4-02',{cache:'no-store'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
+ if(!autosweepModuleLoaded){const r=await fetch('pages/autosweep.html?v=20261215-soa-liquidation-a4-02',{cache: 'default'});if(!r.ok)throw new Error('Autosweep page load failed');container.innerHTML=await r.text();autosweepModuleLoaded=true;}
  await loadScriptOnce('js/autosweep.js?v=20261215-role-preview-01','data-autosweep-js');
  if(typeof window.initializeAutosweep==='function')window.initializeAutosweep();
 }
@@ -1723,7 +1723,7 @@ async function loadProductionAdminModule() {
     if (!container) return;
     if (!container.dataset.loaded) {
         try {
-            const response = await fetch('pages/production-admin.html?v=20261221-production-admin01', { cache: 'no-store' });
+            const response = await fetch('pages/production-admin.html?v=20261221-production-admin01', { cache: 'default' });
             if (!response.ok) throw new Error('HTTP ' + response.status);
             container.innerHTML = await response.text();
             container.dataset.loaded = 'true';
@@ -1746,7 +1746,7 @@ async function loadProductionTLPreviewModule() {
     if (!container) return;
     if (!container.dataset.loaded) {
         try {
-            const response = await fetch('pages/production-tl-preview.html?v=20261221-tl-live01', { cache: 'no-store' });
+            const response = await fetch('pages/production-tl-preview.html?v=20261221-tl-live01', { cache: 'default' });
             if (!response.ok) throw new Error('HTTP ' + response.status);
             container.innerHTML = await response.text();
             container.dataset.loaded = 'true';
@@ -1945,9 +1945,9 @@ async function loadSalesOrderModule() {
         const response =
             await fetch(
                 'pages/sales-order.html?v=' +
-                Date.now(),
+                20261222-perf02,
                 {
-                    cache: 'no-store'
+                    cache: 'default'
                 }
             );
 
@@ -2080,9 +2080,9 @@ async function loadDeliveryModule() {
         const response =
             await fetch(
                 'pages/delivery.html?v=' +
-                Date.now(),
+                20261222-perf02,
                 {
-                    cache: 'no-store'
+                    cache: 'default'
                 }
             );
 
@@ -2194,9 +2194,9 @@ async function loadFleetAnalyticsModule() {
             const response =
                 await fetch(
                     'pages/fleet-analytics.html?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -2371,9 +2371,9 @@ async function loadFleetDataEntryModule() {
             const response =
                 await fetch(
                     'pages/fleet-delivery-data.html?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -2573,10 +2573,10 @@ async function loadInvoicingModule() {
                 await fetch(
                     invoiceHTMLUrl +
                     '?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
                         method: 'GET',
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -2845,10 +2845,10 @@ async function loadPaymentModule() {
                 await fetch(
                     paymentHTMLUrl +
                     '?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
                         method: 'GET',
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -3115,10 +3115,10 @@ async function loadReportModule() {
                 await fetch(
                     reportHTMLUrl +
                     '?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
                         method: 'GET',
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -3332,7 +3332,7 @@ async function loadAboutModule() {
     if (!container || aboutModuleLoaded) return;
 
     try {
-        const response = await fetch('pages/about.html?v=20261126-industrial-motion02', { cache: 'no-store' });
+        const response = await fetch('pages/about.html?v=20261126-industrial-motion02', { cache: 'default' });
         if (!response.ok) throw new Error('HTTP ' + response.status + ' - ' + response.statusText);
         const html = await response.text();
         if (!html || !html.trim()) throw new Error('about.html is empty.');
@@ -3399,10 +3399,10 @@ async function loadSystemSettingsModule() {
                 await fetch(
                     settingsHTMLUrl +
                     '?v=' +
-                    Date.now(),
+                    20261222-perf02,
                     {
                         method: 'GET',
-                        cache: 'no-store'
+                        cache: 'default'
                     }
                 );
 
@@ -3579,7 +3579,7 @@ async function loadRevolvingFundModule() {
     if (!container) return;
     if (!revolvingFundModuleLoaded) {
         try {
-            const response = await fetch('pages/revolving-fund.html?v=' + Date.now(), { cache: 'no-store' });
+            const response = await fetch('pages/revolving-fund.html?v=' + 20261222-perf02, { cache: 'default' });
             if (!response.ok) throw new Error('Failed to load Revolving Fund page.');
             container.innerHTML = await response.text();
             revolvingFundModuleLoaded = true;
@@ -3631,7 +3631,7 @@ async function loadJORegisterModule() {
     document.querySelectorAll('[data-jo-register-menu]').forEach(function (button) { button.style.display = ''; });
     if (!joRegisterModuleLoaded) {
         try {
-            const response = await fetch('pages/jo-register.html?v=' + Date.now(), { cache: 'no-store' });
+            const response = await fetch('pages/jo-register.html?v=' + 20261222-perf02, { cache: 'default' });
             if (!response.ok) throw new Error('HTTP ' + response.status);
             container.innerHTML = await response.text();
             joRegisterModuleLoaded = true;
@@ -3658,7 +3658,7 @@ async function loadPlantMonitoringModule() {
     if (!container) return;
     if (!plantMonitoringModuleLoaded) {
         try {
-            const response = await fetch('pages/plant-monitoring.html?v=' + Date.now(), { cache: 'no-store' });
+            const response = await fetch('pages/plant-monitoring.html?v=' + 20261222-perf02, { cache: 'default' });
             if (!response.ok) throw new Error('HTTP ' + response.status);
             container.innerHTML = await response.text();
             plantMonitoringModuleLoaded = true;
