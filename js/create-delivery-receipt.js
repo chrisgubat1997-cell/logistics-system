@@ -238,7 +238,12 @@ async function initCreateDeliveryReceipt() {
     setupSalesOrderSearch();
     setupDate();
     updateWorkflow(1);
-
+    if (window.LogisTechDrafts) window.LogisTechDrafts.mount({
+      module:"DELIVERY",api:callDeliveryAPI,root:document.querySelector(".create-dr-page"),
+      getMeta:function(){return {soNumber:selectedSO?selectedSO.soNumber:"",step:currentStep,itemState:itemState.map(function(x){return {soItemId:x.soItemId||x.id,pickQty:x.pickQty,remarks:x.remarks,checked:x.checked};})};},
+      beforeRestore:async function(meta){if(!meta||!meta.soNumber)return;const so=salesOrdersCache.find(function(x){return String(x.SO_NUMBER||x.soNumber||x.so_number||"")===String(meta.soNumber);});if(so)await selectSalesOrder(so);},
+      afterRestore:async function(meta){if(!meta||!Array.isArray(meta.itemState))return;meta.itemState.forEach(function(s){const x=itemState.find(function(y){return String(y.soItemId||y.id)===String(s.soItemId);});if(x){x.pickQty=s.pickQty;x.remarks=s.remarks||"";x.checked=!!s.checked;}});renderItemsTable();if(Number(meta.step)===2){currentDR=buildCurrentDeliveryReceipt();renderReview(currentDR);hideElement("prepareView");showElement("reviewView");hideElement("completedView");currentStep=2;updateWorkflow(2);}}
+    });
     try {
         isLoadingSalesOrders = true;
 
