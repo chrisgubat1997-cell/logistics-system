@@ -25,3 +25,7 @@ html[data-theme="dark"] .hr-preview-stat,html[data-theme="dark"] .hr-preview-pan
 html[data-theme="dark"] .hr-preview th{background:#1d3046;color:#b8c7d8}
 html[data-theme="dark"] .hr-preview td,html[data-theme="dark"] .hr-preview h1,html[data-theme="dark"] .hr-preview-panel h2,html[data-theme="dark"] .hr-preview-stat strong{color:#e5edf7}
 html[data-theme="dark"] .hr-preview-link,html[data-theme="dark"] .hr-preview-empty{background:#1b2b40;border-color:#34475e}
+
+
+/* Temporarily hide HR preview without deleting its files or touching backend data. */
+.sidebar .nav-group[data-nav-group="hr"] { display: none !important; }
