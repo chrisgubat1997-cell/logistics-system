@@ -157,36 +157,56 @@
     scope.querySelectorAll('table').forEach(render);
   }
 
-  function schedule() {
-    if (scheduled) return;
+  var scheduledRoot = null;
+  function schedule(root) {
+    root = root && root.querySelectorAll ? root : document;
+    if (scheduled) {
+      if (scheduledRoot !== root) scheduledRoot = document;
+      return;
+    }
     scheduled = true;
+    scheduledRoot = root;
     window.requestAnimationFrame(function () {
+      var scope = scheduledRoot || document;
       scheduled = false;
-      scan(document);
+      scheduledRoot = null;
+      scan(scope);
     });
   }
 
   function init() {
     scan(document);
     var observer = new MutationObserver(function (mutations) {
-      var needsScan = mutations.some(function (mutation) {
-        return Array.prototype.some.call(mutation.addedNodes, function (node) {
+      var scanRoot = null;
+      mutations.forEach(function (mutation) {
+        var needsScan = Array.prototype.some.call(mutation.addedNodes, function (node) {
           if (node.nodeType !== 1) return false;
           if (node.matches && node.matches('.lt-table-pagination')) return false;
-          return node.matches && node.matches('table,tbody,tr') ||
+          return (node.matches && node.matches('table,tbody,tr')) ||
             (node.querySelector && node.querySelector('table,tbody,tr'));
         });
+        if (needsScan) {
+          var pageRoot = mutation.target && mutation.target.closest
+            ? mutation.target.closest('.page')
+            : null;
+          if (!scanRoot) scanRoot = pageRoot || document;
+          else if (scanRoot !== (pageRoot || document)) scanRoot = document;
+        }
       });
-      if (needsScan) schedule();
+      if (scanRoot) schedule(scanRoot);
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
     // Re-evaluate tables after existing search/filter controls change row visibility.
     document.addEventListener('input', function (event) {
-      if (event.target && (event.target.matches('input,select,textarea'))) schedule();
+      if (event.target && event.target.matches('input,select,textarea')) {
+        schedule(event.target.closest('.page') || document);
+      }
     });
     document.addEventListener('change', function (event) {
-      if (event.target && (event.target.matches('input,select,textarea'))) schedule();
+      if (event.target && event.target.matches('input,select,textarea')) {
+        schedule(event.target.closest('.page') || document);
+      }
     });
   }
 
