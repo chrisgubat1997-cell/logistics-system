@@ -14,9 +14,12 @@
   };
 
   function controlList(root) {
-    return Array.from(root.querySelectorAll("input,select,textarea")).filter(el =>
-      !["file","button","submit","reset","password"].includes(String(el.type || "").toLowerCase())
-    );
+    const generatedNumbers = new Set(["sonumber", "invoiceno", "paymentno", "drnumber", "deliveryreceiptnumber"]);
+    return Array.from(root.querySelectorAll("input,select,textarea")).filter(el => {
+      const type = String(el.type || "").toLowerCase();
+      const key = String(el.id || el.name || "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+      return !["file","button","submit","reset","password"].includes(type) && !generatedNumbers.has(key);
+    });
   }
 
   function locatorFor(root, el, all, index) {
@@ -132,7 +135,7 @@
     const bar = document.createElement("div");
     bar.className = "logistech-draft-toolbar";
     bar.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px;border:1px solid #dbe3ee;border-radius:12px;background:#f8fafc;";
-    bar.innerHTML = '<span style="margin-right:auto;font-size:12px;color:#64748b">Advance preparation · Not yet submitted</span><button type="button" data-draft-list style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer">My Drafts</button><button type="button" data-draft-save style="border:0;background:#1e40af;color:#fff;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer">Save to Drafts</button>';
+    bar.innerHTML = '<span style="margin-right:auto;font-size:12px;color:#64748b">Advance preparation · Not submitted · Re-attach files when continuing</span><button type="button" data-draft-list style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer">My Drafts</button><button type="button" data-draft-save style="border:0;background:#1e40af;color:#fff;border-radius:8px;padding:9px 13px;font-weight:600;cursor:pointer">Save to Drafts</button>';
     root.insertBefore(bar, root.firstChild);
 
     const saveButton = bar.querySelector("[data-draft-save]");
