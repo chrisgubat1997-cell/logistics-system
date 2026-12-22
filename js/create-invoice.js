@@ -222,7 +222,11 @@ async function initializeCreateInvoice() {
     bindSalesOrderPicker();
     bindDeliveryReceiptPicker();
     loadSalesOrderFromUrl();
-
+    if (window.LogisTechDrafts) window.LogisTechDrafts.mount({
+      module:"INVOICE",api:invoiceAPI,root:document.querySelector(".invoice-page"),
+      getMeta:function(){return {invoiceType:selectedInvoiceType,deliveryReceiptNumbers:selectedDeliveryReceipts.map(getDRPickerNumber),dpPaymentNumbers:selectedDPPayments.map(getDPPaymentNumber),fpPaymentNumbers:selectedFPPayments.map(getDPPaymentNumber),invoiceItems:invoiceItems};},
+      beforeRestore:async function(meta){if(!meta)return;selectedInvoiceType=meta.invoiceType||"DELIVERY_RECEIPT";selectedDeliveryReceipts=(meta.deliveryReceiptNumbers||[]).map(function(n){return deliveryReceiptRecords.find(function(x){return getDRPickerNumber(x)===n;});}).filter(Boolean);selectedDPPayments=(meta.dpPaymentNumbers||[]).map(function(n){return paymentRecords.find(function(x){return getDPPaymentNumber(x)===n;});}).filter(Boolean);selectedFPPayments=(meta.fpPaymentNumbers||[]).map(function(n){return paymentRecords.find(function(x){return getDPPaymentNumber(x)===n;});}).filter(Boolean);selectedDPPayment=selectedDPPayments[0]||null;selectedFPPayment=selectedFPPayments[0]||null;if(Array.isArray(meta.invoiceItems))invoiceItems=meta.invoiceItems;renderItems();updateCalculations();}
+    });
 }
 
 
