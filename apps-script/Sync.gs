@@ -132,10 +132,13 @@ function getInitialSyncData(payload) {
       );
 
 
-    const salesOrders =
-      getAllRecords(
-        CONFIG.SHEETS.SALES_ORDERS
-      );
+    // Use the computed Sales Order dataset so status and delivery balances
+    // reflect DELIVERED DRs in the local cache, not only raw sheet values.
+    const salesOrderResult = getSalesOrders(payload || {});
+    if (!salesOrderResult || salesOrderResult.success === false) {
+      throw new Error((salesOrderResult && salesOrderResult.message) || "Unable to calculate Sales Order sync data.");
+    }
+    const salesOrders = salesOrderResult.salesOrders || [];
 
 
     return {
