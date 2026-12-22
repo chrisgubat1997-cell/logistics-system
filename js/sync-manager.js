@@ -589,6 +589,12 @@
 
         }
 
+        // Do not spend server requests syncing a tab the user is not viewing.
+        // A visibilitychange event triggers a fresh check when the tab returns.
+        if (document.hidden) {
+            return;
+        }
+
 
         if (!window.LogisTechCache) {
             return;
