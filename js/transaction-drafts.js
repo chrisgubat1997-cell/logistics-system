@@ -146,13 +146,14 @@
       try {
         const data = snapshot(root, options);
         const name = window.prompt("Draft name:", label + " — " + new Date().toLocaleString("en-PH"));
-        if (name === null) return;
+        if (name === null) { saveButton.textContent = original; return; }
         const result = await api("saveTransactionDraft", {
           module: module,
           draftName: String(name || (label + " Draft")).trim() || (label + " Draft"),
           draftId: root.dataset.activeDraftId || "",
           draftData: data
         });
+        if (!result || result.success === false) throw new Error(result && (result.message || result.error) || "Draft was not saved.");
         if (result.draftId) root.dataset.activeDraftId = result.draftId;
         const message = result.message || "Draft saved.";
         saveButton.textContent = "Saved";
@@ -202,6 +203,7 @@
             resume.disabled = true; resume.textContent = "Opening…";
             try {
               const loaded = await api("getTransactionDraft", { draftId: draft.draftId });
+              if (!loaded || loaded.success === false) throw new Error(loaded && (loaded.message || loaded.error) || "Draft could not be opened.");
               const saved = loaded.draft || {};
               const data = saved.draftData || {};
               if (options.beforeRestore) await options.beforeRestore(data.meta || {}, data);
