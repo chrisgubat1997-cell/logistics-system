@@ -115,7 +115,11 @@ async function initializeCreatePayment() {
     setDefaultPaymentNumber();
 
     updatePaymentSummary();
-
+    if (window.LogisTechDrafts) window.LogisTechDrafts.mount({
+      module:"PAYMENT",api:paymentAPI,root:document.querySelector(".create-payment-page"),
+      getMeta:function(){return {soNumber:selectedSalesOrder?getSalesOrderNumber(selectedSalesOrder):getValue("paymentSONo")};},
+      beforeRestore:async function(meta){if(!meta||!meta.soNumber)return;const input=document.getElementById("paymentSONo");if(input)input.value=meta.soNumber;await checkSalesOrder();}
+    });
     console.log("Create Payment initialized.");
 }
 
