@@ -1,6 +1,6 @@
 /* =========================================================
    LOGIS-TECH — GROUPED SIDEBAR NAVIGATION
-   Version: 20261124-03
+   Version: 20261228-01
    Frontend only. No API or database writes.
 ========================================================= */
 (function () {
@@ -90,7 +90,6 @@
         settings: "Settings",
         about: "About LOGIS-TECH",
         helpFeedback: "Help & Feedback",
-        productionTLPreview: "My JO Items"
     };
 
     function svgIcon(name) {
@@ -239,8 +238,6 @@
         ["dashboard", "messages"].forEach(function (page) {
             if (byPage[page]) fragment.appendChild(byPage[page]);
         });
-        byPage.productionTLPreview = createMenuButton("productionTLPreview", LABELS.productionTLPreview, "plantMonitoring");
-        fragment.appendChild(byPage.productionTLPreview);
 
         GROUPS.forEach(function (definition) {
             // Ensure Plant Monitoring exists before collecting Production children.
